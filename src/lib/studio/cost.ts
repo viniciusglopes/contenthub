@@ -6,6 +6,7 @@ import Organization from "@/models/Organization";
 import { FxRate, PlatformSettings, STUDIO_DEFAULTS } from "@/models/Platform";
 import StudioJob from "@/models/StudioJob";
 import { studioFetch } from "./providers";
+import { PROVIDERS, type QuotaState, providerOfService, quotaState } from "./vozes";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Org = Types.ObjectId;
@@ -123,3 +124,37 @@ export async function usageReport(org: Org, from: Date, to: Date) {
     rows: (rows as any[]).map((r) => ({ _id: String(r._id), at: r.at, purpose: r.purpose, service: r.service, model: r.model, what: r.what, units: r.units, unit: r.unit, usd: r.costUsd, brl: r.costBrl, fxRate: r.fxRate, ok: r.ok, error: r.error, house: r.house, by: r.by, job: r.job ? String(r.job) : null })),
   };
 }
+
+/**
+ * COTA GRÁTIS DA VOZ NA NUVEM (Azure F0, Google): a cota é do recurso/projeto, isto é, da CHAVE.
+ * Chave própria da organização = caracteres que ESTA organização mandou com chave própria no mês;
+ * chave da casa = o que TODAS as organizações mandaram com a chave da casa (consulta entre
+ * organizações só de contagem, sem dado de cliente). Limite = campo "Cota mensal" da chave (padrão
+ * do provedor). O mês é o de Brasília; o do provedor segue o ciclo da conta (diferença de dias).
+ */
+export async function ttsQuota(org: Org, service: string, house: boolean, limit?: unknown, now: number = nowMs()): Promise<QuotaState> {
+  const at = { $gte: monthStart(now) };
+  const match = house ? { service, house: true, at } : { organization: org, service, house: false, at };
+  const agg = AiUsage.aggregate([{ $match: match }, { $group: { _id: null, chars: { $sum: "$units" } } }]);
+  if (house) agg.option({ crossOrg: true } as any);
+  const r = await agg;
+  const n = Number(limit);
+  const dflt = PROVIDERS[providerOfService(service) || "azure"].freeChars;
+  return quotaState(r[0]?.chars ?? 0, Number.isFinite(n) && n > 0 ? n : dflt, dflt);
+}
+const LEVEL = { ok: 0, alerta: 1, esgotada: 2 } as const;
+/**
+ * A cota que vale para ESTA conta: a da chave (ttsQuota) e, na chave da casa, também o limite
+ * mensal da conta (Organization.studio.voiceCharsCap, definido pelo administrador). Vale o mais apertado.
+ */
+export async function voiceQuota(org: Org, service: string, house: boolean, limit?: unknown, now: number = nowMs()): Promise<QuotaState & { scope: "chave" | "conta" }> {
+  const q = await ttsQuota(org, service, house, limit, now);
+  if (!house) return { ...q, scope: "chave" };
+  const o: any = await Organization.findById(org).select("studio").lean();
+  const cap = Number(o?.studio?.voiceCharsCap);
+  if (!(cap > 0)) return { ...q, scope: "chave" };
+  const r = await AiUsage.aggregate([{ $match: { organization: org, service, house: true, at: { $gte: monthStart(now) } } }, { $group: { _id: null, chars: { $sum: "$units" } } }]);
+  const mine = quotaState(r[0]?.chars ?? 0, cap, cap);
+  return LEVEL[mine.level] > LEVEL[q.level] || (LEVEL[mine.level] === LEVEL[q.level] && mine.pct > q.pct) ? { ...mine, scope: "conta" } : { ...q, scope: "chave" };
+}
+export const azureQuota = (org: Org, house: boolean, limit?: unknown, now?: number) => ttsQuota(org, "azure", house, limit, now);

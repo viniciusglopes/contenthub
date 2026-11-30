@@ -22,6 +22,8 @@ import type { KitT } from "./kitspec";
 import { TEXT, studioFetch } from "./providers";
 import { type Prompt, type ReelScript, type Scene, LIMITS, ScriptInvalid, finalCaption, parseJson, validateReel } from "./script";
 import { type Sector, sectorOf } from "./sectors";
+import { cloudForJob, recordCloudChars } from "./tts-cloud";
+import { PROVIDERS, cloudVoiceOf, edgeFallback, voiceLabel } from "./vozes";
 import { LANG_LABEL, STRUCTURES, type TemplateSettings, TemplateInvalid, VOICES, buildLook, defaultSettings, etaSeconds, langOf, licenseOf, normCategory, sceneCount, validateSettings, voiceOf } from "./cenas-spec";
 import { estimateFor, scriptError } from "./studio";
 
@@ -313,6 +315,26 @@ export async function deleteTemplate(org: Org, id: Types.ObjectId) {
 }
 
 /** Padrão escolhido (ou o padrão do projeto, ou o de base) + ajustes do pedido. */
+/**
+ * "Usar no canal" (tela Vozes): grava provedor (Azure/Google), voz, velocidade, tom e estilo no padrão escolhido do projeto
+ * ou, sem escolha, no PRINCIPAL; sem padrão nenhum, cria "Padrão do canal" já como principal.
+ */
+export async function setTemplateVoice(org: Org, project: Types.ObjectId, b: Record<string, any>, userId?: unknown) {
+  await assertProject(org, project);
+  const v = b.voice && typeof b.voice === "object" ? b.voice : {};
+  const voice = { name: String(v.name || ""), provider: v.provider === "google" ? "google" : v.provider === "edge" ? undefined : "azure", rate: v.rate, pitch: v.pitch, style: v.style || "" };
+  let t: any = b.template
+    ? await VideoTemplate.findOne({ organization: org, project, _id: toObjectId(String(b.template)) ?? null })
+    : await VideoTemplate.findOne({ organization: org, project, isDefault: true });
+  if (b.template && !t) throw notFound("Padrão");
+  if (!t) t = await VideoTemplate.findOne({ organization: org, project }).sort({ createdAt: 1 });
+  if (!t) return { template: await createTemplate(org, project, { name: "Padrão do canal", settings: { voice }, isDefault: true }, userId), created: true };
+  try { t.settings = validateSettings({ voice }, validateSettings(t.settings, defaultSettings())); } catch (e) { templateError(e); }
+  t.markModified("settings");
+  await t.save();
+  return { template: publicTemplate(t), created: false };
+}
+
 export async function resolveSettings(org: Org, project: Types.ObjectId, templateId: unknown, overrides: unknown): Promise<{ settings: TemplateSettings; template: { _id: string; name: string } | null }> {
   let t: any = null;
   if (templateId) {
@@ -564,8 +586,8 @@ async function runCenasEngine(payload: Record<string, unknown>, opts: { timeoutM
   return out;
 }
 
-/** Só testes: "1" = voz simulada (tom + marcas de palavra), "falha" = serviço de voz recusando. Produção não define. */
-export const ttsFake = (): boolean | "falha" => (process.env.STUDIO_TTS_FAKE === "falha" ? "falha" : process.env.STUDIO_TTS_FAKE === "1");
+/** Só testes: "1" = voz simulada (tom + marcas de palavra), "falha" = serviço de voz recusando, "nuvem_falha" = só a voz da nuvem (Azure/Google) recusando. Produção não define. */
+export const ttsFake = (): boolean | "falha" | "nuvem_falha" => { const v = process.env.STUDIO_TTS_FAKE; return v === "falha" || v === "nuvem_falha" ? v : v === "1"; };
 
 /**
  * O trabalho "reel_cenas" (chamado por jobs.ts com a trava já pega). Devolve o MP4 pronto e o que
@@ -587,14 +609,31 @@ export async function runCenasJob(job: any, dir: string, st: any, mark: (p: numb
     try { return await fn(); } catch (e) { if (lost) throw lost; throw e; }
   };
 
-  // 1) narração (edge-tts, gratuita): guardada na pasta do trabalho para uma retomada não refazer
+  // 1) narração: Azure ou Google quando o padrão tem voz da nuvem (com edge-tts de reserva), senão
+  //    edge-tts. Guardada na pasta do trabalho para uma retomada não refazer.
   if (!st.falas) {
     await mark(4, "Gravando a narração");
-    const out = await guard(() => runCenasEngine({ op: "tts", voz: { voice: look.voice, rate: look.rate, pitch: look.pitch }, falas: cards.map((c) => c.voice), saida: dir, fake: ttsFake() }, {
+    const voz: Record<string, unknown> = { voice: look.voice, rate: look.rate, pitch: look.pitch };
+    const provider = settings.voice.provider;
+    let cloud: Awaited<ReturnType<typeof cloudForJob>> | null = null;
+    if (provider) {
+      cloud = await cloudForJob(org, provider);
+      if (cloud.cred) Object.assign(voz, { provider, style: settings.voice.style || "", fallback: edgeFallback(provider, settings.voice.name) });
+      else voz.voice = edgeFallback(provider, settings.voice.name);
+    }
+    const falas = cards.map((c) => c.voice);
+    const started = Date.now();
+    const nuvem = cloud?.cred ? { nuvem: { provider, key: cloud.cred.apiKey, region: cloud.cred.extra.region || "" } } : {};
+    const out = await guard(() => runCenasEngine({ op: "tts", voz, ...nuvem, falas, saida: dir, fake: ttsFake() }, {
       timeoutMs: 180_000, signal: ctl.signal, onProgress: (d, t) => tick(4 + (14 * d) / t, `Narração ${d} de ${t}`),
     }));
     if (lost) throw lost;
     st.falas = out.falas.map((f: any) => ({ file: path.basename(f.mp3), words: f.words }));
+    const onCloud = Boolean(provider && out.provedor === provider);
+    const label = provider ? PROVIDERS[provider].label : "";
+    st.voz = { provedor: onCloud ? provider : "edge", voice: onCloud ? settings.voice.name : String(voz.fallback || voz.voice), aviso: cloud && !cloud.cred ? cloud.reason : out.aviso ? `o ${label} não respondeu` : "", quota: cloud?.quota?.level || "" };
+    if (cloud?.cred && (out.nuvem_chars || !onCloud))
+      await recordCloudChars(org, cloud.cred, Number(out.nuvem_chars) || 0, onCloud, { what: "narração do vídeo com cenas", job: job._id, project: job.project, error: onCloud ? "" : "falhou; narrado no edge-tts", ms: Date.now() - started });
   }
   // 2) cenas da biblioteca (sorteio fixo por trabalho)
   const scenes = await pickScenes(org, settings, String(job._id));
@@ -610,13 +649,16 @@ export async function runCenasJob(job: any, dir: string, st: any, mark: (p: numb
   if (lost) throw lost;
   const usedPaths = new Set<string>(r.clipes);
   const credits = scenes.filter((a) => usedPaths.has(path.join(orgDir(org), a.file))).map((a) => `${a.scene?.title || "cena"} (${a.scene?.licenseLabel || a.scene?.license}${a.scene?.sourceUrl ? `, ${a.scene.sourceUrl}` : a.scene?.author ? `, ${a.scene.author}` : ""})`);
-  const voice = voiceOf(settings.voice.name);
+  const vz = st.voz || { provedor: "edge", voice: settings.voice.name, aviso: "" };
+  const cv = vz.provedor !== "edge" ? cloudVoiceOf(vz.provedor, vz.voice) : null;
+  const voiceText = cv ? `${voiceLabel(cv)}, ${PROVIDERS[cv.provider].label}` : voiceOf(vz.voice)?.label || vz.voice;
+  const narration = vz.provedor === "azure" ? "Narração: Azure Speech (Microsoft)." : vz.provedor === "google" ? "Narração: Google Cloud Text-to-Speech." : `Narração: voz neural gratuita da Microsoft (edge-tts)${vz.aviso ? `, porque ${vz.aviso}` : ""}.`;
   return {
     out: outFile, seconds: r.dur,
     post: {
       title: script.cenas[0].titulo, caption: finalCaption(script, kitText(kit), sector), hashtags: script.hashtags,
       content: script.cenas.map((c, i) => `Cena ${i + 1}: ${plain(c.titulo)}\n${c.narracao}`).join("\n\n"),
-      notes: [`Gerado no Estúdio (Reel com cenas${job.input.templateName ? `, padrão "${job.input.templateName}"` : ""}, ${r.dur} s, voz ${voice?.label || settings.voice.name}, ${r.cenas} cortes).`, `Narração: voz neural gratuita da Microsoft (edge-tts). Trilha sintetizada, sem direito autoral.`, `Cenas usadas: ${credits.join("; ")}.`].join("\n"),
+      notes: [`Gerado no Estúdio (Reel com cenas${job.input.templateName ? `, padrão "${job.input.templateName}"` : ""}, ${r.dur} s, voz ${voiceText}, ${r.cenas} cortes).`, `${narration} Trilha sintetizada, sem direito autoral.`, `Cenas usadas: ${credits.join("; ")}.`].join("\n"),
       blockers: kitBlockers(kit),
     },
   };

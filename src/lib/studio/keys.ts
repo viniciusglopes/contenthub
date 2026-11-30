@@ -63,10 +63,11 @@ export async function saveKey(Model: any, scope: Record<string, unknown>, body: 
   for (const f of spec.extra || []) {
     if (body.extra?.[f.key] === undefined) continue;
     const v = String(body.extra[f.key]).trim();
-    if (v && !/^[A-Za-z0-9_-]{2,60}$/.test(v)) throw new FriendlyError(`Confira o campo "${f.label}".`, 400, f.key);
+    if (v && !(f.pattern || /^[A-Za-z0-9_-]{2,60}$/).test(v)) throw new FriendlyError(`Confira o campo "${f.label}".`, 400, f.key);
     if (v) doc.credentials.set(f.key, v);
     else doc.credentials.delete(f.key);
   }
+  for (const f of spec.extra || []) if (f.required && !doc.credentials.get(f.key)) throw new FriendlyError(`Preencha o campo "${f.label}".`, 400, f.key);
   if (body.active !== undefined) doc.active = Boolean(body.active);
   await doc.save();
   return doc;

@@ -29,7 +29,7 @@ Se tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta pr
 
 **Estúdio**, aba **Uso e custos**: cada chamada com serviço, modelo, custo em dólar e em real (cotação do dia).
 
-> O **Reel com cenas** não usa IA paga para a voz: a narração é uma voz neural gratuita. Só o roteiro escrito pela IA é cobrado, se você usar.
+> O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.
 
 ## Outras integrações
 

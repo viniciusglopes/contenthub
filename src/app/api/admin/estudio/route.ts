@@ -15,7 +15,7 @@ async function state() {
   return {
     settings: { capUsd: cfg.capUsd, confirmAboveUsd: cfg.confirmAboveUsd, maxJobsGlobal: cfg.maxJobsGlobal, maxJobsPerOrg: cfg.maxJobsPerOrg, jobMaxMinutes: cfg.jobMaxMinutes },
     chains: cleanChains(cfg.chains), keys: studioKeys(keys),
-    organizations: await Promise.all(orgs.map(async (o) => ({ _id: String(o._id), name: o.name, active: o.active, capUsd: typeof o.studio?.capUsd === "number" ? o.studio.capUsd : null, useHouse: o.studio?.useHouse !== false, aiVisuals: o.studio?.aiVisuals === true, spentUsd: await spentBetween(o._id, since) }))),
+    organizations: await Promise.all(orgs.map(async (o) => ({ _id: String(o._id), name: o.name, active: o.active, capUsd: typeof o.studio?.capUsd === "number" ? o.studio.capUsd : null, useHouse: o.studio?.useHouse !== false, aiVisuals: o.studio?.aiVisuals === true, houseVoice: o.studio?.houseVoice === true, voiceCharsCap: typeof o.studio?.voiceCharsCap === "number" ? o.studio.voiceCharsCap : null, spentUsd: await spentBetween(o._id, since) }))),
   };
 }
 
@@ -55,6 +55,12 @@ export const PUT = route("admin", async ({ body, session, id, req }) => {
     if (b.capUsd !== undefined) set["studio.capUsd"] = b.capUsd === null || b.capUsd === "" ? null : money(b.capUsd, "teto do cliente", 10_000);
     if (b.useHouse !== undefined) set["studio.useHouse"] = Boolean(b.useHouse);
     if (b.aiVisuals !== undefined) set["studio.aiVisuals"] = Boolean(b.aiVisuals);
+    if (b.houseVoice !== undefined) set["studio.houseVoice"] = Boolean(b.houseVoice);
+    if (b.voiceCharsCap !== undefined) {
+      const n = Number(b.voiceCharsCap);
+      if (b.voiceCharsCap !== null && b.voiceCharsCap !== "" && (!Number.isInteger(n) || n < 1000 || n > 100_000_000)) throw new FriendlyError("Confira o limite de voz (caracteres por mês, de 1.000 a 100 milhões).", 400);
+      set["studio.voiceCharsCap"] = b.voiceCharsCap === null || b.voiceCharsCap === "" ? null : n;
+    }
     const r = await Organization.updateOne({ _id: orgId }, { $set: set });
     if (!r.matchedCount) throw notFound("Cliente");
     await audit({ action: "estudio.teto_do_cliente", actor: session!.user, organization: orgId, ip, meta: set });

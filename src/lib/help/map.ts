@@ -6,7 +6,7 @@ const BY_VIEW: Record<string, string> = {
   automacoes: "automacoes", contatos: "contatos-e-lgpd", crm: "crm",
 };
 const BY_CRM_TAB: Record<string, string> = { funil: "crm", lista: "crm", tarefas: "crm", relatorios: "crm-relatorios", entradas: "crm-entradas", funis: "crm", rastreio: "rastreamento-script" };
-const BY_ESTUDIO_TAB: Record<string, string> = { cenas: "reel-com-cenas", padroes: "padroes-de-video", biblioteca: "reel-com-cenas", chaves: "chaves-e-integracoes", uso: "chaves-e-integracoes", kit: "estudio" };
+const BY_ESTUDIO_TAB: Record<string, string> = { cenas: "reel-com-cenas", padroes: "padroes-de-video", vozes: "vozes", biblioteca: "reel-com-cenas", chaves: "chaves-e-integracoes", uso: "chaves-e-integracoes", kit: "estudio" };
 
 export function helpFor(view: string, tab?: string | null): string {
   if (view === "estudio" && tab && BY_ESTUDIO_TAB[tab]) return BY_ESTUDIO_TAB[tab];

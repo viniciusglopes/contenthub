@@ -43,4 +43,5 @@ Na lista **Vídeos com cenas**, clique em **Salvar como padrão**: as escolhas d
 ## Bom saber
 
 - Um vídeo com cenas por vez na plataforma: se houver outro na frente, o seu espera.
-- A voz é um serviço gratuito da Microsoft. Se ele não responder, o vídeo **falha com aviso** (não sai com outra voz). Tente de novo mais tarde.
+- A voz padrão é um serviço gratuito da Microsoft (edge-tts). Se ele não responder, o vídeo **falha com aviso**. Tente de novo mais tarde.
+- Com uma voz do **Azure** ou do **Google** no padrão (escolhida em **Estúdio › Vozes**), a narração sai por esse provedor. Se ele falhar ou a cota grátis acabar, o vídeo sai inteiro com a voz gratuita mais parecida, e a nota do rascunho avisa.

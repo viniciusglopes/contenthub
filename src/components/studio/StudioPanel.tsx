@@ -2,7 +2,7 @@
 /* eslint-disable react-hooks/set-state-in-effect -- aba lida do link e carga inicial */
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, Clapperboard, Film, GalleryHorizontalEnd, KeyRound, LayoutTemplate, Library, Palette } from "lucide-react";
+import { BarChart3, Clapperboard, Film, GalleryHorizontalEnd, KeyRound, LayoutTemplate, Library, Mic, Palette } from "lucide-react";
 import { send } from "@/components/http";
 import type { PostT, ProjectLite } from "@/components/posts/flow";
 import { PURPOSE_KEYS } from "@/lib/studio/catalog";
@@ -15,6 +15,7 @@ import KitTab from "./KitTab";
 import PadroesTab from "./PadroesTab";
 import ReelTab, { JOB_ACTIVE, type JobT } from "./ReelTab";
 import UsageTab from "./UsageTab";
+import VozesTab from "./VozesTab";
 import { Notice, linkBtn } from "./shared";
 
 const TABS = [
@@ -22,6 +23,7 @@ const TABS = [
   { id: "reel", label: "Reel", icon: Clapperboard },
   { id: "cenas", label: "Reel com cenas", icon: Film },
   { id: "padroes", label: "Padrões de vídeo", icon: LayoutTemplate },
+  { id: "vozes", label: "Vozes", icon: Mic },
   { id: "biblioteca", label: "Biblioteca de cenas", icon: Library },
   { id: "kit", label: "Kit de marca", icon: Palette },
   { id: "chaves", label: "Chaves de IA", icon: KeyRound },
@@ -114,6 +116,7 @@ export default function StudioPanel({ projects, selectedProject, onSelectProject
         {tab === "reel" && <ReelTab key={project} project={project} ai={ai} carousel={carousel} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goKeys={() => setTab("chaves")} />}
         {tab === "cenas" && <CenasTab key={project} project={project} ai={ai} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goTab={setTab} />}
         {tab === "padroes" && <PadroesTab key={project} project={project} />}
+        {tab === "vozes" && <VozesTab key={project} projects={projects} project={project} goKeys={() => setTab("chaves")} />}
         {tab === "biblioteca" && <BibliotecaTab />}
         {tab === "kit" && <KitTab key={project} project={project} />}
         {tab === "chaves" && <KeysTab isAdmin={isAdmin} />}

@@ -6,6 +6,7 @@ import { Bookmark, Clock, Film, Plus, Sparkles, Trash2, Wand2 } from "lucide-rea
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { fmtWhen, send } from "@/components/http";
 import { type TemplateSettings, VOICES, defaultSettings, sceneCount, voiceOf } from "@/lib/studio/cenas-spec";
+import { PROVIDERS, cloudVoiceOf } from "@/lib/studio/vozes";
 import { LIMITS, type ReelScript, type Scene } from "@/lib/studio/script";
 import { JOB_ACTIVE, type JobT } from "./ReelTab";
 import { Card, Count, Field, Notice, linkBtn } from "./shared";
@@ -118,7 +119,7 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
               </select>
             </Field>
             <div className="flex flex-wrap gap-1.5 text-[11px] text-gray-300 md:pt-5" data-testid="cenas-resumo">
-              <span className="px-2 py-1 rounded-full bg-gray-800">Voz {voiceOf(eff.voice.name)?.label.split(" (")[0] || eff.voice.name} {eff.voice.rate ? `${eff.voice.rate > 0 ? "+" : ""}${eff.voice.rate}%` : ""}</span>
+              <span className="px-2 py-1 rounded-full bg-gray-800">Voz {eff.voice.provider ? `${cloudVoiceOf(eff.voice.provider, eff.voice.name)?.name || eff.voice.name} (${PROVIDERS[eff.voice.provider].label})` : voiceOf(eff.voice.name)?.label.split(" (")[0] || eff.voice.name} {eff.voice.rate ? `${eff.voice.rate > 0 ? "+" : ""}${eff.voice.rate}%` : ""}</span>
               <span className="px-2 py-1 rounded-full bg-gray-800">{n} cenas · ~{eff.targetSeconds} s</span>
               <span className="px-2 py-1 rounded-full bg-gray-800">corte a cada {eff.cutSeconds.toLocaleString("pt-BR")} s</span>
               <span className="px-2 py-1 rounded-full bg-gray-800">{eff.music.on ? "com trilha" : "sem trilha"}</span>
@@ -179,7 +180,7 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
       {script && (
         <Card title="3. Ajustes deste vídeo (opcional)" hint="Vazio = segue o padrão.">
           <div className="grid gap-3 md:grid-cols-[1fr_200px_160px]">
-            <Field label="Voz"><select className={fieldCls()} value={eff.voice.name} onChange={(e) => setO({ voice: { ...(over.voice || {}), name: e.target.value } })} data-testid="cenas-voz">{VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select></Field>
+            <Field label="Voz"><select className={fieldCls()} value={eff.voice.provider ? "" : eff.voice.name} onChange={(e) => setO(e.target.value ? { voice: { ...(over.voice || {}), name: e.target.value, provider: undefined, style: undefined } } : { voice: Object.fromEntries(Object.entries(over.voice || {}).filter(([k]) => k === "rate" || k === "pitch")) })} data-testid="cenas-voz">{eff.voice.provider && <option value="">{cloudVoiceOf(eff.voice.provider, eff.voice.name)?.name || eff.voice.name} ({PROVIDERS[eff.voice.provider].label}, do padrão)</option>}{VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select></Field>
             <Field label={`Velocidade ${eff.voice.rate > 0 ? "+" : ""}${eff.voice.rate}%`}><input type="range" min={-20} max={20} step={1} value={eff.voice.rate} onChange={(e) => setO({ voice: { ...(over.voice || {}), rate: Number(e.target.value) } })} className="w-full mt-2" /></Field>
             <label className="flex items-center gap-2 text-sm text-gray-200 md:pt-5"><input type="checkbox" checked={eff.music.on} onChange={(e) => setO({ music: { ...(over.music || {}), on: e.target.checked } })} />Trilha suave</label>
           </div>

@@ -2,6 +2,7 @@ import { json, route } from "@/lib/api";
 import { FriendlyError } from "@/lib/errors";
 import { PURPOSE_KEYS, isService } from "@/lib/studio/catalog";
 import { settings } from "@/lib/studio/cost";
+import { houseAllowed } from "@/lib/studio/chain";
 import { cleanChains, saveKey, studioKeys } from "@/lib/studio/keys";
 import { audit } from "@/lib/orgs";
 import ApiCredential from "@/models/ApiCredential";
@@ -20,7 +21,7 @@ export const GET = route("org", async ({ org, session }) => {
     settings(),
   ]);
   const useHouse = o?.studio?.useHouse !== false;
-  const covered = Object.fromEntries(PURPOSE_KEYS.map((p) => [p, useHouse ? cleanChains({ [p]: [...(cfg.chains?.[p] || []), ...house.map((h) => h.service)] })[p].filter((s) => house.some((h) => h.service === s && (h.purposes || []).includes(p))) : []]));
+  const covered = Object.fromEntries(PURPOSE_KEYS.map((p) => [p, useHouse ? cleanChains({ [p]: [...(cfg.chains?.[p] || []), ...house.map((h) => h.service)] })[p].filter((s) => houseAllowed(o, s) && house.some((h) => h.service === s && (h.purposes || []).includes(p))) : []]));
   return json({ keys: studioKeys(docs), chains: cleanChains(o?.ai?.chains), house: covered, useHouse, canManage: session!.canManage });
 });
 

@@ -5,7 +5,7 @@ import ApiCredential from "@/models/ApiCredential";
 import Organization from "@/models/Organization";
 import { HouseCredential } from "@/models/Platform";
 import { PURPOSES, type Purpose, SERVICES, defaultModel } from "./catalog";
-import { assertUnderCap, recordUsage, settings } from "./cost";
+import { assertUnderCap, recordUsage, settings, voiceQuota } from "./cost";
 import { ProviderError } from "./providers";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -25,8 +25,11 @@ function ordered<T extends { service: string }>(list: T[], order: unknown): T[] 
   const pos = (s: string) => (pref.includes(s) ? pref.indexOf(s) : pref.length + Object.keys(SERVICES).indexOf(s));
   return [...list].sort((a, b) => pos(a.service) - pos(b.service));
 }
+/** Voz na nuvem: a chave da casa só vale para a conta que o administrador liberou (studio.houseVoice). */
+export const HOUSE_GATED = new Set(["azure", "googletts"]);
+export const houseAllowed = (o: any, service: string) => o?.studio?.useHouse !== false && (!HOUSE_GATED.has(service) || o?.studio?.houseVoice === true);
 const serves = (c: any, purpose: Purpose) => c.active !== false && SERVICES[c.service]?.purposes[purpose] && (c.purposes || []).includes(purpose);
-function toCred(c: any, purpose: Purpose, house: boolean): Cred | null {
+export function toCred(c: any, purpose: Purpose, house: boolean): Cred | null {
   const raw = c.credentials instanceof Map ? c.credentials.get("apiKey") : c.credentials?.apiKey;
   if (!raw) return null;
   const models = c.models instanceof Map ? Object.fromEntries(c.models) : c.models || {};
@@ -45,7 +48,7 @@ export async function resolveChain(org: Org, purpose: Purpose): Promise<Cred[]> 
   const mine = ordered(own.filter((c) => serves(c, purpose)), o?.ai?.chains?.[purpose]).map((c) => toCred(c, purpose, false)).filter(Boolean) as Cred[];
   if (o?.studio?.useHouse === false) return mine;
   const house: any[] = await HouseCredential.find({ active: true }).lean();
-  const extra = ordered(house.filter((c) => serves(c, purpose) && !mine.some((m) => m.service === c.service)), cfg.chains?.[purpose]).map((c) => toCred(c, purpose, true)).filter(Boolean) as Cred[];
+  const extra = ordered(house.filter((c) => serves(c, purpose) && houseAllowed(o, c.service) && !mine.some((m) => m.service === c.service)), cfg.chains?.[purpose]).map((c) => toCred(c, purpose, true)).filter(Boolean) as Cred[];
   return [...mine, ...extra];
 }
 
@@ -67,6 +70,11 @@ export async function runChain<T>(ctx: ChainCtx, call: (cred: Cred, signal: Abor
   const attempts: Attempt[] = [];
   for (const cred of creds) {
     await assertUnderCap(ctx.org);
+    // voz na nuvem (Azure, Google) com a cota grátis do mês esgotada: nem chama, passa para o próximo
+    if ((cred.service === "azure" || cred.service === "googletts") && (await voiceQuota(ctx.org, cred.service, cred.house, cred.extra.monthlyChars)).level === "esgotada") {
+      attempts.push({ service: cred.service, model: cred.model, house: cred.house, ok: false, ms: 0, error: "cota grátis do mês esgotada" });
+      continue;
+    }
     const started = Date.now();
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;

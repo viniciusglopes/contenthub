@@ -123,6 +123,63 @@ export const VOICE: Record<string, (k: Key, text: string, signal?: AbortSignal) 
   },
 };
 
+// ---------- AZURE SPEECH (SSML) ----------
+// Lista e síntese: https://<região>.tts.speech.microsoft.com/cognitiveservices/{voices/list,v1}
+// (doc lida e chamada de verdade em 30/11/2026 com o recurso F0 eastus). Chave no cabeçalho
+// Ocp-Apim-Subscription-Key; a região é campo não secreto da chave.
+const AZURE_REGION = /^[a-z0-9]{3,30}$/;
+export const azureBase = (region: string) => {
+  if (!AZURE_REGION.test(region || "")) throw new ProviderError("recusado", "falta a região na chave do Azure");
+  return `https://${region}.tts.speech.microsoft.com/cognitiveservices`;
+};
+const xmlEsc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+const AZ_VOICE = /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(:[A-Za-z0-9.-]+)?$/;
+/** SSML com voz, velocidade (%), tom (Hz) e estilo opcional (mstts:express-as). */
+export function azureSsml(o: { voice: string; text: string; rate?: number; pitch?: number; style?: string }): string {
+  if (!AZ_VOICE.test(o.voice)) throw new ProviderError("recusado", "voz do Azure inválida");
+  const lang = o.voice.slice(0, 5);
+  const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
+  let inner = xmlEsc(o.text);
+  if (o.rate || o.pitch) inner = `<prosody rate="${sign(o.rate || 0)}%" pitch="${sign(o.pitch || 0)}Hz">${inner}</prosody>`;
+  if (o.style && /^[a-z_]{2,40}$/.test(o.style)) inner = `<mstts:express-as style="${o.style}">${inner}</mstts:express-as>`;
+  return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="${lang}"><voice name="${o.voice}">${inner}</voice></speak>`;
+}
+export async function azureSpeak(k: Key, o: { voice: string; text: string; rate?: number; pitch?: number; style?: string }, signal?: AbortSignal): Promise<Buffer> {
+  const url = `${azureBase(k.extra?.region || "")}/v1`;
+  const audio: Buffer = await http(url, { method: "POST", headers: { "Ocp-Apim-Subscription-Key": k.apiKey, "Content-Type": "application/ssml+xml", "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3", "User-Agent": "contenthub" }, body: azureSsml(o), signal }, "bytes");
+  if (audio.length < 500) throw new ProviderError("invalido", "áudio vazio");
+  return audio;
+}
+VOICE.azure = async (k, text, signal) => {
+  const voice = AZ_VOICE.test(k.extra?.voice || "") ? k.extra!.voice : "pt-BR-FranciscaNeural";
+  return { audio: await azureSpeak(k, { voice, text }, signal), ext: "mp3" };
+};
+
+// ---------- GOOGLE CLOUD TEXT-TO-SPEECH ----------
+// GET /v1/voices e POST /v1/text:synthesize (cabeçalho X-Goog-Api-Key; audioContent em base64).
+// Chamado de verdade em 30/11/2026. Chirp HD não aceita SSML completo nem tom: vai texto puro e
+// só a velocidade (audioConfig.speakingRate).
+const GTTS = "https://texttospeech.googleapis.com/v1";
+const G_VOICE = /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(-[A-Za-z0-9]+){1,3}$/;
+export function googleTtsBody(o: { voice: string; text: string; rate?: number; pitch?: number }) {
+  if (!G_VOICE.test(o.voice)) throw new ProviderError("recusado", "voz do Google inválida");
+  const chirp = /Chirp/.test(o.voice);
+  const audioConfig: Record<string, unknown> = { audioEncoding: "MP3", sampleRateHertz: 24000 };
+  if (o.rate) audioConfig.speakingRate = Math.round((1 + o.rate / 100) * 100) / 100;
+  if (o.pitch && !chirp) audioConfig.pitch = Math.round(Math.max(-20, Math.min(20, o.pitch / 8)) * 10) / 10; // Hz do padrão -> semitons (~8 Hz por semitom na voz falada)
+  return { input: { text: o.text }, voice: { languageCode: o.voice.slice(0, 5), name: o.voice }, audioConfig };
+}
+export async function googleSpeak(k: Key, o: { voice: string; text: string; rate?: number; pitch?: number }, signal?: AbortSignal): Promise<Buffer> {
+  const d = await post(`${GTTS}/text:synthesize`, { "X-Goog-Api-Key": k.apiKey }, googleTtsBody(o), signal);
+  const audio = Buffer.from(String(need(d.audioContent, "áudio")), "base64");
+  if (audio.length < 500) throw new ProviderError("invalido", "áudio vazio");
+  return audio;
+}
+VOICE.googletts = async (k, text, signal) => {
+  const voice = G_VOICE.test(k.extra?.voice || "") ? k.extra!.voice : "pt-BR-Chirp3-HD-Kore";
+  return { audio: await googleSpeak(k, { voice, text }, signal), ext: "mp3" };
+};
+
 // ---------- IMAGEM (vertical, para fundo de cena) ----------
 export const IMAGE: Record<string, (k: Key, prompt: string, signal?: AbortSignal) => Promise<Buffer>> = {
   async google(k, prompt, signal) {
@@ -221,6 +278,15 @@ const TESTS: Record<string, (k: Key, signal: AbortSignal) => Promise<string>> = 
     const d = await get("https://api.elevenlabs.io/v1/user/subscription", { "xi-api-key": k.apiKey }, s);
     const left = Number(d.character_limit) - Number(d.character_count);
     return `Chave aceita. Plano ${String(d.tier || "?").slice(0, 30)}${Number.isFinite(left) ? `, ${left.toLocaleString("pt-BR")} caracteres restantes` : ""}.`;
+  },
+  azure: async (k, s) => {
+    const d = await get(`${azureBase(k.extra?.region || "")}/voices/list`, { "Ocp-Apim-Subscription-Key": k.apiKey }, s);
+    const n = Array.isArray(d) ? d.filter((v: any) => /^(pt-BR|es-)/.test(String(v?.Locale))).length : 0;
+    return `Chave aceita (${n} vozes em português e espanhol na região ${k.extra?.region}).`;
+  },
+  googletts: async (k, s) => {
+    const d = await get(`${GTTS}/voices?languageCode=pt-BR`, { "X-Goog-Api-Key": k.apiKey }, s);
+    return `Chave aceita (${(d.voices || []).length} vozes em português do Brasil).`;
   },
   runway: async (k, s) => { const d = await get(`${RUNWAY}/v1/organization`, runwayH(k), s); return `Chave aceita. Saldo: ${Number(d.creditBalance ?? 0).toLocaleString("pt-BR")} créditos.`; },
   kling: async (k, s) => { const now = Date.now(); const d = await get(`${KLING}/account/costs?start_time=${now - 30 * 86_400_000}&end_time=${now}`, bearer(k), s); if (d.code !== 0) throw new ProviderError("chave", "recusada"); return "Chave aceita."; },

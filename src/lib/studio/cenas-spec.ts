@@ -7,6 +7,11 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import cloudCatalog from "./voices-catalog.json";
+type Cloud = "azure" | "google";
+const cloudOf = (provider: unknown, id: string) => (cloudCatalog.voices as { provider: string; id: string; locale: string; styles: string[] }[]).find((v) => v.provider === provider && v.id === id) || null;
+const isCloud = (p: unknown): p is Cloud => p === "azure" || p === "google";
+
 export const VOICES = [
   { id: "pt-BR-AntonioNeural", label: "Antonio (português do Brasil, masculina)", lang: "pt-BR" },
   { id: "pt-BR-FranciscaNeural", label: "Francisca (português do Brasil, feminina)", lang: "pt-BR" },
@@ -115,7 +120,8 @@ PRESETS.impacto.styles.ref = st(M, "SemiBold", 40, [245, 197, 24], [245, 197, 24
 // ---------------- PADRÃO DE VÍDEO
 export interface TemplateSettings {
   preset: "impacto" | "sereno";
-  voice: { name: string; rate: number; pitch: number };
+  /** provider "azure" | "google" = voz da nuvem (chave da organização ou da casa), com edge-tts de reserva; sem provider = edge-tts */
+  voice: { name: string; rate: number; pitch: number; provider?: "azure" | "google"; style?: string };
   colors: { highlight: string; captionHighlight: string; caption: string; captionStroke: string; brand: string; bar: string };
   fonts: { title: string; body: string };
   caption: { upper: boolean; maxWords: number; size: number };
@@ -191,7 +197,13 @@ export function validateSettings(raw: unknown, base: TemplateSettings = defaultS
   const L = TEMPLATE_LIMITS;
   const preset = r.preset === undefined ? base.preset : r.preset === "sereno" ? "sereno" : r.preset === "impacto" ? "impacto" : (e.push("tema de base desconhecido"), base.preset);
   const voiceName = r.voice?.name === undefined ? base.voice.name : String(r.voice.name);
-  if (!voiceOf(voiceName)) e.push("voz desconhecida");
+  const provider: Cloud | undefined = r.voice?.provider === undefined
+    ? (r.voice?.name === undefined ? base.voice.provider : voiceOf(voiceName) ? undefined : cloudOf("azure", voiceName) ? "azure" : cloudOf("google", voiceName) ? "google" : undefined)
+    : isCloud(r.voice.provider) ? r.voice.provider : undefined;
+  const cloud = provider ? cloudOf(provider, voiceName) : null;
+  if (provider ? !cloud : !voiceOf(voiceName)) e.push("voz desconhecida");
+  const style = !provider ? "" : r.voice?.style === undefined ? (r.voice?.name === undefined ? base.voice.style || "" : "") : String(r.voice.style || "");
+  if (style && !cloud?.styles.includes(style)) e.push("estilo de voz desconhecido para esta voz");
   const colors = { ...base.colors };
   for (const k of Object.keys(colors) as (keyof TemplateSettings["colors"])[]) {
     const v = r.colors?.[k];
@@ -224,7 +236,7 @@ export function validateSettings(raw: unknown, base: TemplateSettings = defaultS
   const kind = r.structure?.kind === undefined ? base.structure.kind : r.structure.kind in STRUCTURES ? r.structure.kind : (e.push("estrutura desconhecida"), base.structure.kind);
   const out: TemplateSettings = {
     preset,
-    voice: { name: voiceName, rate: clampNum(r.voice?.rate, L.rate, base.voice.rate, e, "velocidade da voz", 1), pitch: clampNum(r.voice?.pitch, L.pitch, base.voice.pitch, e, "tom da voz", 1) },
+    voice: { name: voiceName, rate: clampNum(r.voice?.rate, L.rate, base.voice.rate, e, "velocidade da voz", 1), pitch: clampNum(r.voice?.pitch, L.pitch, base.voice.pitch, e, "tom da voz", 1), ...(provider ? { provider, ...(style && cloud?.styles.includes(style) ? { style } : {}) } : {}) },
     colors,
     fonts,
     caption: { upper: r.caption?.upper === undefined ? base.caption.upper : Boolean(r.caption.upper), maxWords: clampNum(r.caption?.maxWords, L.maxWords, base.caption.maxWords, e, "palavras por legenda", 1), size: clampNum(r.caption?.size, L.capSize, base.caption.size, e, "tamanho da legenda", 1) },
@@ -299,7 +311,7 @@ export function buildLook(s: TemplateSettings, kit: { name?: string; handle?: st
 
 /** Quantas cenas (cartões) a estrutura pede. */
 export const sceneCount = (s: TemplateSettings) => s.structure.points + 2;
-export const langOf = (s: TemplateSettings) => voiceOf(s.voice.name)?.lang || "pt-BR";
+export const langOf = (s: TemplateSettings) => (s.voice.provider ? cloudOf(s.voice.provider, s.voice.name)?.locale : voiceOf(s.voice.name)?.lang) || "pt-BR";
 
 /** Tempo de geração (medido no container em 18/10: vídeo de 29,7 s pronto em 163 s, ~5,3 s por segundo de vídeo). */
 export const RENDER_FACTOR = 5.3;

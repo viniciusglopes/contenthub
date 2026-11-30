@@ -175,3 +175,11 @@ npm run dev         # abrir por http://localhost:3000 (não por 127.0.0.1)
 - Venda liga ao lead por src/sck > e-mail > telefone (> lead novo, origem "Venda"); aprovada muda a etapa (configurável) e manda Purchase com `event_id` `purchase.<provedor>.<transação>`.
 - API de Conversões: `POST /{pixel}/events`, dados com SHA-256 (em, ph, fn, ln, external_id), fbc/fbp/IP/UA sem hash, `test_event_code`; três chaves desligadas (`CAPI_ENABLED`, `Organization.capiEnabled`, `TrackingSite.capi.enabled`).
 - Relatório de atribuição: `GET /api/crm/relatorios` agora traz vendas, receita, reembolsos, CPA e ROAS, e agrupa também por automação.
+
+## Vozes da nuvem (Azure Speech e Google Cloud Text-to-Speech)
+
+- Tela: Estúdio › Vozes (`?view=estudio&aba=vozes`). Catálogo em `src/lib/studio/voices-catalog.json` (pt-BR, es-MX, es-US, es-ES), prévias em `estudio/vozes/<provedor>-<voz>.mp3` (geradas uma vez; ouvir não gasta cota).
+- Chaves: Estúdio › Chaves de IA, serviços `azure` (chave + região do recurso Speech; cota mensal opcional, padrão 500000) e `googletts` (chave da API Text-to-Speech; cota padrão 1000000). Chave da casa: Admin › Estúdio. Uso em `AiUsage` (caracteres, custo 0), por serviço; aviso em 80% e edge-tts em 100%.
+- Vídeo com cenas: o padrão com `voice.provider` = `azure` ou `google` narra pela nuvem (Azure por WebSocket com marcas de palavra; Google por REST com marcas estimadas). Falhou ou cota esgotada = o vídeo inteiro vai para o edge-tts com a voz parecida.
+- Regerar catálogo/prévias localmente: `AZURE_SPEECH_KEY=... AZURE_SPEECH_REGION=eastus GOOGLE_TTS_API_KEY=... node scripts/vozes-nuvem.mjs catalogo|previas [--force] [--provider azure|google] [--locale pt-BR]`. No servidor (chave da casa, grava no volume): `POST /api/admin/vozes {"provider":"azure"|"google","force":false}`.
+- Nenhuma variável de ambiente nova.

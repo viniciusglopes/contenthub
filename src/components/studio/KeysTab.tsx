@@ -12,7 +12,7 @@ interface AdminState {
   settings: { capUsd: number; confirmAboveUsd: number };
   chains: Record<string, string[]>;
   keys: KeyT[];
-  organizations: { _id: string; name: string; active: boolean; capUsd: number | null; useHouse: boolean; aiVisuals: boolean; spentUsd: number }[];
+  organizations: { _id: string; name: string; active: boolean; capUsd: number | null; useHouse: boolean; aiVisuals: boolean; houseVoice: boolean; voiceCharsCap: number | null; spentUsd: number }[];
 }
 
 // Chaves de IA do cliente e, para o administrador da plataforma (fora do "entrar como"), as
@@ -47,14 +47,14 @@ export default function KeysTab({ isAdmin }: { isAdmin: boolean }) {
 function AdminStudio() {
   const [st, setSt] = useState<AdminState | null>(null);
   const [cfg, setCfg] = useState({ capUsd: "", confirmAboveUsd: "" });
-  const [caps, setCaps] = useState<Record<string, { capUsd: string; useHouse: boolean; aiVisuals: boolean }>>({});
+  const [caps, setCaps] = useState<Record<string, { capUsd: string; useHouse: boolean; aiVisuals: boolean; houseVoice: boolean; voiceCharsCap: string }>>({});
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const apply = (d: AdminState) => {
     setSt(d);
     setCfg({ capUsd: String(d.settings.capUsd), confirmAboveUsd: String(d.settings.confirmAboveUsd) });
-    setCaps(Object.fromEntries(d.organizations.map((o) => [o._id, { capUsd: o.capUsd === null ? "" : String(o.capUsd), useHouse: o.useHouse, aiVisuals: o.aiVisuals }])));
+    setCaps(Object.fromEntries(d.organizations.map((o) => [o._id, { capUsd: o.capUsd === null ? "" : String(o.capUsd), useHouse: o.useHouse, aiVisuals: o.aiVisuals, houseVoice: o.houseVoice, voiceCharsCap: o.voiceCharsCap === null ? "" : String(o.voiceCharsCap) }])));
   };
   const put = async (body: Record<string, unknown>) => {
     const r = await send<AdminState & { test?: { ok: boolean; message: string } }>("PUT", "/api/admin/estudio", body);
@@ -80,7 +80,8 @@ function AdminStudio() {
       if (!r.ok) break;
       const c = caps[o._id];
       const cap = c.capUsd.trim() === "" ? null : num(c.capUsd);
-      if (cap !== o.capUsd || c.useHouse !== o.useHouse || c.aiVisuals !== o.aiVisuals) r = await put({ acao: "cliente", organization: o._id, capUsd: cap, useHouse: c.useHouse, aiVisuals: c.aiVisuals });
+      const vcap = c.voiceCharsCap.trim() === "" ? null : Number(c.voiceCharsCap.replace(/\D/g, ""));
+      if (cap !== o.capUsd || c.useHouse !== o.useHouse || c.aiVisuals !== o.aiVisuals || c.houseVoice !== o.houseVoice || vcap !== o.voiceCharsCap) r = await put({ acao: "cliente", organization: o._id, capUsd: cap, useHouse: c.useHouse, aiVisuals: c.aiVisuals, houseVoice: c.houseVoice, voiceCharsCap: vcap });
     }
     setBusy(false);
     setMsg(r.ok ? { tone: "ok", text: "Tetos salvos." } : { tone: "bad", text: r.error });
@@ -100,8 +101,8 @@ function AdminStudio() {
             <Field label="Pedir confirmação acima de (US$)"><input className={fieldCls()} inputMode="decimal" value={cfg.confirmAboveUsd} onChange={(e) => setCfg({ ...cfg, confirmAboveUsd: e.target.value })} /></Field>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[560px]">
-              <thead><tr className="text-left text-xs text-gray-500"><th className="py-1.5 font-normal">Cliente</th><th className="font-normal">Gasto no mês</th><th className="font-normal">Teto próprio (US$)</th><th className="font-normal">Usa chave da casa</th><th className="font-normal" title="Em setor regulado, imagem e vídeo de IA ficam desligados até liberar aqui">IA visual em setor regulado</th></tr></thead>
+            <table className="w-full text-sm min-w-[760px]">
+              <thead><tr className="text-left text-xs text-gray-500"><th className="py-1.5 font-normal">Cliente</th><th className="font-normal">Gasto no mês</th><th className="font-normal">Teto próprio (US$)</th><th className="font-normal">Usa chave da casa</th><th className="font-normal" title="Em setor regulado, imagem e vídeo de IA ficam desligados até liberar aqui">IA visual em setor regulado</th><th className="font-normal" title="Chaves de voz da casa (Azure, Google). Sem liberar, a conta usa só as chaves dela">Voz da casa</th><th className="font-normal" title="Caracteres por mês desta conta nas chaves de voz da casa (vazio = só a cota da chave)">Limite de voz/mês</th></tr></thead>
               <tbody className="divide-y divide-gray-800">
                 {st.organizations.map((o) => (
                   <tr key={o._id}>
@@ -110,6 +111,8 @@ function AdminStudio() {
                     <td><input className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-gray-100" inputMode="decimal" placeholder={`padrão ${cfg.capUsd}`} value={caps[o._id]?.capUsd ?? ""} onChange={(e) => setCaps({ ...caps, [o._id]: { ...caps[o._id], capUsd: e.target.value } })} aria-label={`Teto de ${o.name}`} /></td>
                     <td><input type="checkbox" checked={caps[o._id]?.useHouse ?? true} onChange={(e) => setCaps({ ...caps, [o._id]: { ...caps[o._id], useHouse: e.target.checked } })} aria-label={`${o.name} usa a chave da casa`} /></td>
                     <td><input type="checkbox" checked={caps[o._id]?.aiVisuals ?? false} onChange={(e) => setCaps({ ...caps, [o._id]: { ...caps[o._id], aiVisuals: e.target.checked } })} aria-label={`${o.name}: liberar IA visual`} /></td>
+                    <td><input type="checkbox" checked={caps[o._id]?.houseVoice ?? false} onChange={(e) => setCaps({ ...caps, [o._id]: { ...caps[o._id], houseVoice: e.target.checked } })} aria-label={`${o.name} usa as chaves de voz da casa`} /></td>
+                    <td><input className="w-28 bg-gray-800 border border-gray-700 rounded-lg px-2 py-1 text-sm text-gray-100" inputMode="numeric" placeholder="cota da chave" value={caps[o._id]?.voiceCharsCap ?? ""} onChange={(e) => setCaps({ ...caps, [o._id]: { ...caps[o._id], voiceCharsCap: e.target.value } })} aria-label={`Limite de voz de ${o.name} (caracteres por mês)`} /></td>
                   </tr>
                 ))}
               </tbody>

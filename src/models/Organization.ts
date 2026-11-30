@@ -46,6 +46,10 @@ const OrganizationSchema = new Schema(
       useHouse: { type: Boolean, default: true },
       /** setor regulado: libera imagem e vídeo gerados por IA para esta conta (só o administrador) */
       aiVisuals: { type: Boolean, default: false },
+      /** chaves de VOZ da casa (Azure, Google): só com liberação do administrador (padrão: não) */
+      houseVoice: { type: Boolean, default: false },
+      /** limite mensal, em caracteres, desta conta nas chaves de voz da casa (null = só a cota da chave) */
+      voiceCharsCap: { type: Number, default: null },
     },
   },
   { timestamps: true }

@@ -8,6 +8,13 @@ O andamento sai na saída de erro, uma linha por vez: "PROGRESSO <feito> <total>
       Narração com marcas de palavra (edge-tts WordBoundary). Uma fala por cartão. Sem rede ou com a
       Microsoft recusando: {"ok": false, "tipo": "Voz", "erro": "..."}; NÃO existe voz reserva.
       "fake": true (só testes) gera um tom com marcas de palavra sintéticas, sem rede.
+      Com "voz": {"provider": "azure"|"google", "style", "fallback"} + "nuvem": {"provider", "key", "region"}:
+      narra pela nuvem. Azure: WebSocket com WordBoundary (mesmo protocolo do edge-tts, chave no
+      cabeçalho; vozes MAI-Voice não mandam marcas e elas são estimadas). Google: REST
+      text:synthesize, texto puro (Chirp HD não aceita SSML), marcas estimadas pela duração.
+      Se a nuvem falhar em qualquer fala, TODAS as falas são refeitas no edge-tts com a voz
+      "fallback" (o vídeo nunca mistura vozes). Saída: {"falas", "provedor": "azure"|"google"|"edge",
+      "nuvem_chars", "aviso"}. "fake": "nuvem_falha" (só testes) simula a nuvem recusando.
 
   {"op": "render", "look": {...}, "cards": [...], "falas": [{"mp3", "words"}], "clips": [{"path", "dur"}],
    "corte": 3.4, "saida": "/arq.mp4", "quadros": "/pasta" | null}
@@ -173,6 +180,111 @@ async def _edge(voice, rate, pitch, text, mp3):
     return words
 
 
+AZ_FORMAT = 'audio-24khz-48kbitrate-mono-mp3'
+
+
+def _xml(t):
+    return t.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;').replace("'", '&apos;')
+
+
+def azure_ssml(voice, text, rate='+0%', pitch='+0Hz', style=''):
+    if not re.match(r'^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(:[A-Za-z0-9.-]+)?$', voice or ''):
+        raise ValueError('voz do Azure inválida')
+    inner = _xml(text)
+    if rate not in ('', '+0%', '0%') or pitch not in ('', '+0Hz', '0Hz'):
+        inner = f'<prosody rate="{rate or "+0%"}" pitch="{pitch or "+0Hz"}">{inner}</prosody>'
+    if style and re.match(r'^[a-z_]{2,40}$', style):
+        inner = f'<mstts:express-as style="{style}">{inner}</mstts:express-as>'
+    return (f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" '
+            f'xml:lang="{voice[:5]}"><voice name="{voice}">{inner}</voice></speak>')
+
+
+async def _azure(az, voice, rate, pitch, style, text, mp3):
+    """Azure Speech por WebSocket (o REST não devolve marcas de palavra)."""
+    import uuid
+    import datetime
+    import aiohttp
+    if not re.match(r'^[a-z0-9]{3,30}$', az.get('region') or ''):
+        raise ErroVoz('falta a região do Azure')
+    ts = lambda: datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f')[:-3] + 'Z'  # noqa: E731
+    url = f"wss://{az['region']}.tts.speech.microsoft.com/cognitiveservices/websocket/v1?X-ConnectionId={uuid.uuid4().hex}"
+    rid = uuid.uuid4().hex
+    cfg = {'context': {'synthesis': {'audio': {'metadataOptions': {'wordBoundaryEnabled': True, 'sentenceBoundaryEnabled': False}, 'outputFormat': AZ_FORMAT}}}}
+    audio, words = bytearray(), []
+    timeout = aiohttp.ClientTimeout(total=60)
+    async with aiohttp.ClientSession(timeout=timeout) as sess:
+        async with sess.ws_connect(url, headers={'Ocp-Apim-Subscription-Key': az['key']}) as ws:
+            await ws.send_str(f'Path: speech.config\r\nX-RequestId: {rid}\r\nX-Timestamp: {ts()}\r\nContent-Type: application/json\r\n\r\n' + json.dumps(cfg))
+            await ws.send_str(f'Path: ssml\r\nX-RequestId: {rid}\r\nX-Timestamp: {ts()}\r\nContent-Type: application/ssml+xml\r\n\r\n'
+                              + azure_ssml(voice, text, rate, pitch, style))
+            async for m in ws:
+                if m.type == aiohttp.WSMsgType.TEXT:
+                    head, _, body = m.data.partition('\r\n\r\n')
+                    path = next((h.split(':', 1)[1].strip() for h in head.split('\r\n') if h.lower().startswith('path:')), '')
+                    if path == 'audio.metadata':
+                        for it in json.loads(body).get('Metadata', []):
+                            d = it.get('Data') or {}
+                            if it.get('Type') == 'WordBoundary' and d.get('BoundaryType', 'WordBoundary') == 'WordBoundary':
+                                s0 = d['Offset'] / 1e7
+                                words.append({'w': d['text']['Text'], 's': round(s0, 3), 'e': round(s0 + d['Duration'] / 1e7, 3)})
+                    elif path == 'turn.end':
+                        break
+                elif m.type == aiohttp.WSMsgType.BINARY:
+                    hl = int.from_bytes(m.data[:2], 'big')
+                    audio += m.data[2 + hl:]
+                else:  # fechou antes do fim: chave recusada, cota esgotada (429) ou voz inexistente
+                    raise ErroVoz(f'Azure fechou a conexão ({ws.close_code})')
+    with open(mp3, 'wb') as f:
+        f.write(audio)
+    return words
+
+
+def estimate_words(text, total):
+    """Marcas de palavra ESTIMADAS (vozes MAI-Voice do Azure não mandam WordBoundary): divide a
+    duração pelo tamanho das palavras, com respiro maior depois de pontuação."""
+    toks = text.split()
+    if not toks or total <= 0.3:
+        return []
+    t0, t1 = 0.08, max(0.2, total - 0.12)
+    ws = [len(re.sub(r'[^\w]', '', t)) + 1.5 + (3.5 if re.search(r'[.!?…]$', t) else 2.0 if re.search(r'[,;:]$', t) else 0) for t in toks]
+    k = (t1 - t0) / sum(ws)
+    out, t = [], t0
+    for tok, w in zip(toks, ws):
+        pause = (3.5 if re.search(r'[.!?…]$', tok) else 2.0 if re.search(r'[,;:]$', tok) else 0) * k
+        d = w * k - pause
+        out.append({'w': re.sub(r'[^\w]', '', tok) or tok, 's': round(t, 3), 'e': round(t + d, 3)})
+        t += w * k
+    return out
+
+
+def _google(gk, voice, rate, pitch, text, mp3):
+    """Google Cloud Text-to-Speech (REST). Velocidade em audioConfig.speakingRate; tom em semitons
+    (não vale para Chirp HD). Sem marcas de palavra: são estimadas pela duração."""
+    import base64
+    import urllib.error
+    import urllib.request
+    if not re.match(r'^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(-[A-Za-z0-9]+){1,3}$', voice or ''):
+        raise ErroVoz('voz do Google inválida')
+    pct = lambda v, suf: float(str(v or '0').replace(suf, '').replace('+', '') or 0)  # noqa: E731
+    cfg = {'audioEncoding': 'MP3', 'sampleRateHertz': 24000}
+    r, pi = pct(rate, '%'), pct(pitch, 'Hz')
+    if r:
+        cfg['speakingRate'] = round(1 + r / 100, 2)
+    if pi and 'Chirp' not in voice:
+        cfg['pitch'] = round(max(-20, min(20, pi / 8)), 1)
+    body = json.dumps({'input': {'text': text}, 'voice': {'languageCode': voice[:5], 'name': voice}, 'audioConfig': cfg}).encode()
+    rq = urllib.request.Request('https://texttospeech.googleapis.com/v1/text:synthesize', data=body,
+                                headers={'X-Goog-Api-Key': gk['key'], 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(rq, timeout=60) as resp:
+            audio = base64.b64decode(json.load(resp).get('audioContent') or '')
+    except urllib.error.HTTPError as e:
+        raise ErroVoz(f'Google respondeu HTTP {e.code}')
+    with open(mp3, 'wb') as f:
+        f.write(audio)
+    return estimate_words(text, dur(mp3)) if len(audio) > 1000 else []
+
+
 def _fake_tts(text, mp3):
     ws = text.split()
     words, t = [], 0.05
@@ -187,6 +299,56 @@ def _fake_tts(text, mp3):
 def op_tts(p):
     v = p['voz']
     os.makedirs(p['saida'], exist_ok=True)
+    nv = p.get('nuvem') or {}
+    if v.get('provider') in ('azure', 'google') and nv.get('provider') == v.get('provider'):
+        sent = [0]  # caracteres que a nuvem narrou (contam na cota mesmo se uma fala seguinte falhar)
+        try:
+            out = _tts_nuvem(p, sent)
+            return {'falas': out, 'provedor': v['provider'], 'nuvem_chars': sent[0], 'aviso': ''}
+        except Exception as e:  # rede, chave recusada, cota esgotada: todas as falas vão para o edge-tts
+            aviso = f'{type(e).__name__}: {str(e)[:200]}'
+            p = dict(p, voz={'voice': v.get('fallback') or 'pt-BR-AntonioNeural', 'rate': v.get('rate', '+0%'), 'pitch': v.get('pitch', '+0Hz')})
+            p['fake'] = bool(p.get('fake'))
+            return {'falas': _tts_edge(p), 'provedor': 'edge', 'nuvem_chars': sent[0], 'aviso': aviso}
+    return {'falas': _tts_edge(p), 'provedor': 'edge', 'nuvem_chars': 0, 'aviso': ''}
+
+
+def _tts_nuvem(p, sent):
+    v, nv = p['voz'], p['nuvem']
+    out = []
+    for i, text in enumerate(p['falas']):
+        mp3 = os.path.join(p['saida'], f'voz_{i}.mp3')
+        if p.get('fake') == 'nuvem_falha':
+            raise ErroVoz(f"{nv['provider']} recusou (simulado)")
+        if p.get('fake'):
+            words = _fake_tts(text, mp3)
+        else:
+            erro, words = '', None
+            for tent in range(2):
+                try:
+                    if nv['provider'] == 'google':
+                        words = _google(nv, v['voice'], v.get('rate', '+0%'), v.get('pitch', '+0Hz'), text, mp3)
+                    else:
+                        words = asyncio.run(_azure(nv, v['voice'], v.get('rate', '+0%'), v.get('pitch', '+0Hz'), v.get('style', ''), text, mp3))
+                        if os.path.getsize(mp3) > 1000 and not words:
+                            words = estimate_words(text, dur(mp3))  # MAI-Voice: sem marcas de palavra
+                    if os.path.getsize(mp3) > 1000 and words:
+                        break
+                    erro = 'a voz voltou vazia'
+                except Exception as e:
+                    erro = f'{type(e).__name__}: {str(e)[:200]}'
+                words = None
+                time.sleep(1.5 * (tent + 1))
+            if not words:
+                raise ErroVoz(erro or 'sem resposta')
+        sent[0] += len(text)
+        out.append({'mp3': mp3, 'words': words, 'dur': round(dur(mp3), 3)})
+        progresso(i + 1, len(p['falas']))
+    return out
+
+
+def _tts_edge(p):
+    v = p['voz']
     out = []
     if p.get('fake') == 'falha':  # só testes: o serviço de voz recusando
         raise ErroVoz('WSServerHandshakeError: 403, message=Invalid response status (simulado)')
@@ -211,7 +373,7 @@ def op_tts(p):
                 raise ErroVoz(erro or 'sem resposta')
         out.append({'mp3': mp3, 'words': words, 'dur': round(dur(mp3), 3)})
         progresso(i + 1, len(p['falas']))
-    return {'falas': out}
+    return out
 
 
 # ---------------------------------------------------------------- legenda palavra a palavra

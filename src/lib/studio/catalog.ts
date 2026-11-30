@@ -30,7 +30,7 @@ export interface ServiceSpec {
   site: string;
   pay: string;
   /** campos extras (não secretos) que o provedor exige */
-  extra?: { key: string; label: string; hint: string; purpose: Purpose }[];
+  extra?: { key: string; label: string; hint: string; purpose: Purpose; required?: boolean; pattern?: RegExp }[];
   /** existe chamada gratuita para testar a chave? */
   freeTest: boolean;
   purposes: Partial<Record<Purpose, ModelSpec[]>>;
@@ -92,6 +92,23 @@ export const SERVICES: Record<string, ServiceSpec> = {
         { id: "eleven_multilingual_v2", label: "Multilingual v2", price: { kchars: 0.08 } },
       ],
     },
+  },
+  azure: {
+    label: "Microsoft Azure Speech", site: "portal.azure.com", pay: "plano grátis F0 (500 mil caracteres por mês) ou pago por uso (S0)", freeTest: true,
+    extra: [
+      { key: "region", label: "Região", hint: "a região do recurso Speech (ex.: eastus, brazilsouth)", purpose: "voz", required: true, pattern: /^[a-z0-9]{3,30}$/ },
+      { key: "voice", label: "Voz do Reel simples", hint: "opcional; os vídeos com cenas usam a voz do padrão (Estúdio › Vozes). Ex.: pt-BR-FranciscaNeural", purpose: "voz", pattern: /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(:[A-Za-z0-9.-]+)?$/ },
+      { key: "monthlyChars", label: "Cota mensal (caracteres)", hint: "padrão 500000 (plano F0); avisa em 80% e passa para o edge-tts em 100%", purpose: "voz", pattern: /^\d{4,10}$/ },
+    ],
+    purposes: { voz: [{ id: "azure-neural", label: "Vozes neurais, HD e MAI-Voice", price: { kchars: 0 }, note: "custo zero dentro da cota grátis do F0; a voz é escolhida no padrão de vídeo" }] },
+  },
+  googletts: {
+    label: "Google Cloud Text-to-Speech", site: "console.cloud.google.com", pay: "cota grátis mensal por tipo de voz, depois pago por caractere", freeTest: true,
+    extra: [
+      { key: "voice", label: "Voz do Reel simples", hint: "opcional; os vídeos com cenas usam a voz do padrão (Estúdio › Vozes). Ex.: pt-BR-Chirp3-HD-Kore", purpose: "voz", pattern: /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(-[A-Za-z0-9]+){1,3}$/ },
+      { key: "monthlyChars", label: "Cota mensal (caracteres)", hint: "padrão 1000000; avisa em 80% e passa para o edge-tts em 100%", purpose: "voz", pattern: /^\d{4,10}$/ },
+    ],
+    purposes: { voz: [{ id: "google-cloud-tts", label: "Chirp 3 HD, Neural2, WaveNet e Standard", price: { kchars: 0 }, note: "custo zero dentro da cota grátis do mês; a voz é escolhida no padrão de vídeo" }] },
   },
   runway: {
     label: "Runway", site: "dev.runwayml.com", pay: "créditos pré-pagos (US$ 0,01 por crédito)", freeTest: true,

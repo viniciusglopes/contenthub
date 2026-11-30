@@ -6,6 +6,7 @@ import { Plus, Star, Trash2 } from "lucide-react";
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
 import { REEL_FONTS, STRUCTURES, type TemplateSettings, TEMPLATE_LIMITS as L, VOICES, defaultSettings } from "@/lib/studio/cenas-spec";
+import { PROVIDERS, cloudVoiceOf, voiceLabel } from "@/lib/studio/vozes";
 import type { TemplateT } from "./CenasTab";
 import { Card, Field, Notice, linkBtn } from "./shared";
 
@@ -95,7 +96,12 @@ export default function PadroesTab({ project }: { project: string }) {
 
         <Card title="Voz e ritmo">
           <div className="grid gap-3 md:grid-cols-[1fr_150px_150px]">
-            <Field label="Voz"><select className={fieldCls()} value={s.voice.name} onChange={(e) => set({ voice: { ...s.voice, name: e.target.value } })} data-testid="padrao-voz">{VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select></Field>
+            <Field label="Voz" hint="mais vozes em Estúdio › Vozes">
+              <select className={fieldCls()} value={s.voice.provider ? `nuvem:${s.voice.name}` : s.voice.name} onChange={(e) => { const v = e.target.value; set({ voice: v.startsWith("nuvem:") ? { ...s.voice } : { name: v, rate: s.voice.rate, pitch: s.voice.pitch } }); }} data-testid="padrao-voz">
+                {s.voice.provider && <optgroup label={`${PROVIDERS[s.voice.provider].label} (escolhida em Vozes)`}><option value={`nuvem:${s.voice.name}`}>{(() => { const a = cloudVoiceOf(s.voice.provider, s.voice.name); return a ? `${voiceLabel(a)} · ${PROVIDERS[a.provider].label}${s.voice.style ? ` · ${s.voice.style}` : ""}` : s.voice.name; })()}</option></optgroup>}
+                <optgroup label="Grátis (edge-tts)">{VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</optgroup>
+              </select>
+            </Field>
             <Field label={`Velocidade ${s.voice.rate > 0 ? "+" : ""}${s.voice.rate}%`}><input type="range" min={L.rate[0]} max={L.rate[1]} value={s.voice.rate} onChange={(e) => set({ voice: { ...s.voice, rate: Number(e.target.value) } })} className="w-full mt-2" /></Field>
             <Field label={`Tom ${s.voice.pitch > 0 ? "+" : ""}${s.voice.pitch} Hz`}><input type="range" min={L.pitch[0]} max={L.pitch[1]} value={s.voice.pitch} onChange={(e) => set({ voice: { ...s.voice, pitch: Number(e.target.value) } })} className="w-full mt-2" /></Field>
             <Field label={`Corte de cena a cada ${s.cutSeconds.toLocaleString("pt-BR")} s`}><input type="range" min={L.cut[0]} max={L.cut[1]} step={0.1} value={s.cutSeconds} onChange={(e) => set({ cutSeconds: Number(e.target.value) })} className="w-full mt-2" /></Field>

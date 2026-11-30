@@ -496,6 +496,22 @@ const CASES: Record<string, Case> = {
     ],
     own: (t) => ({ method: "POST", path: "/api/estudio/cenas/roteiro", body: { project: String(t.project._id), template: String(t.template._id), modo: "prompt", texto: "Frase um aqui. Frase dois aqui." } }),
   },
+  // ---- Vozes (Azure, Google): catálogo e prévias iguais para todos; chave, cota e "usar" só da própria conta
+  // (a síntese com chave de outra conta e com chave da casa não liberada está provada em tests/vozes.test.ts)
+  "GET /api/estudio/vozes": { access: "org", attack: (t) => [{ path: `/api/estudio/vozes?organization=${t.org._id}`, expect: 200 }], own: () => ({ path: "/api/estudio/vozes" }) },
+  "GET /api/estudio/vozes/previa/[slug]": {
+    access: "org",
+    attack: () => [{ path: "/api/estudio/vozes/previa/x", params: { slug: "../../package" } }, { path: "/api/estudio/vozes/previa/x", params: { slug: "azure-pt-BR-Inexistente" } }],
+    own: () => ({ path: "/api/estudio/vozes/previa/x", params: { slug: "google-pt-BR-Chirp3-HD-Kore" } }),
+  },
+  "POST /api/estudio/vozes/usar": {
+    access: "org",
+    attack: (t, me) => [
+      { method: "POST", path: "/api/estudio/vozes/usar", body: { project: String(t.project._id), voice: { name: "pt-BR-DonatoNeural", provider: "azure" } } },
+      { method: "POST", path: "/api/estudio/vozes/usar", body: { project: String(me.project._id), template: String(t.template._id), voice: { name: "pt-BR-DonatoNeural", provider: "azure" } } },
+    ],
+    own: (t) => ({ method: "POST", path: "/api/estudio/vozes/usar", body: { project: String(t.project._id), voice: { name: "pt-BR-DonatoNeural", provider: "azure", rate: -5 } } }),
+  },
   "GET /api/estudio/padroes": { access: "org", attack: (t) => [{ path: `/api/estudio/padroes?project=${t.project._id}` }], own: (t) => ({ path: `/api/estudio/padroes?project=${t.project._id}` }) },
   "POST /api/estudio/padroes": {
     access: "org",
@@ -632,6 +648,8 @@ const CASES: Record<string, Case> = {
     attack: (t) => [{ method: "DELETE", path: "/api/concorrentes/produtos/x", params: { id: String(t.product._id) } }],
     own: (t) => ({ method: "DELETE", path: "/api/concorrentes/produtos/x", params: { id: String(t.product._id) } }),
   },
+  "GET /api/admin/vozes": { access: "admin", why: "prévias das vozes (arquivo da plataforma, igual para todos)" },
+  "POST /api/admin/vozes": { access: "admin", why: "gera prévias com a chave da casa" },
   "PUT /api/admin/estudio": { access: "admin", why: "chaves da casa, teto padrão e teto de cada cliente" },
 
   // ---- Automações do direct e contatos
