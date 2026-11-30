@@ -1,8 +1,8 @@
 import type { Types } from "mongoose";
 import { nowMs } from "@/lib/clock";
 import { FriendlyError, notFound } from "@/lib/errors";
-import { accountToken } from "@/lib/instagram/accounts";
-import { InstagramApiError, InstagramClient } from "@/lib/instagram/client";
+import { instagramClientFor } from "@/lib/instagram/accounts";
+import { InstagramApiError } from "@/lib/instagram/client";
 import { dayStartMs, formatDateTimeBR } from "@/lib/instagram/dates";
 import { ensureMock } from "@/lib/instagram/mock";
 import { type PublishablePost, planPublish, publishEnabled } from "@/lib/instagram/publish";
@@ -99,7 +99,7 @@ async function accountCheck(org: Org, post: any, probe: boolean, now: number): P
     ensureMock();
     try {
       // Leitura simples que só funciona com a permissão de publicar: é assim que conferimos o token.
-      await new InstagramClient(accountToken(account)).getPublishingLimit(account.accountId);
+      await instagramClientFor(account).getPublishingLimit(account.accountId);
       account.canPublish = true;
     } catch (e) {
       if (!(e instanceof InstagramApiError)) throw e;

@@ -1,5 +1,5 @@
 import type { Types } from "mongoose";
-import { accountToken } from "@/lib/instagram/accounts";
+import { instagramClientFor } from "@/lib/instagram/accounts";
 import { InstagramApiError, InstagramClient, type FetchLike, getDefaultFetch } from "@/lib/instagram/client";
 import { ensureMock } from "@/lib/instagram/mock";
 import { InstagramMedia } from "@/models/InstagramMedia";
@@ -70,7 +70,7 @@ class Exec {
     if (this.sim) throw new Error("simulação nunca chama a Meta");
     if (!this.client) {
       ensureMock();
-      this.client = new InstagramClient(accountToken(this.account), this.fetchImpl ?? getDefaultFetch());
+      this.client = instagramClientFor(this.account, this.fetchImpl ?? getDefaultFetch());
     }
     return this.client;
   }

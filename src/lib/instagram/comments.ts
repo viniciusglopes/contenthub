@@ -9,7 +9,7 @@ import { toObjectId } from "@/lib/tenant";
 import InstagramComment from "@/models/InstagramComment";
 import { InstagramMedia } from "@/models/InstagramMedia";
 import SocialAccount from "@/models/SocialAccount";
-import { accountToken } from "./accounts";
+import { instagramClientFor } from "./accounts";
 import { InstagramApiError, InstagramClient, type FetchLike, type RawComment, getDefaultFetch } from "./client";
 import { dayStartMs } from "./dates";
 import { ensureMock } from "./mock";
@@ -139,7 +139,7 @@ export async function syncComments(
   if ("mediaIgId" in scope && medias.length === 0) throw notFound("Post");
   result.medias = medias.length;
 
-  const api = opts.client ?? new InstagramClient(accountToken(account), opts.fetchImpl ?? getDefaultFetch());
+  const api = opts.client ?? instagramClientFor(account, opts.fetchImpl ?? getDefaultFetch());
   const startCalls = api.calls;
   const startedAt = Date.now();
   const maxCalls = opts.maxCalls ?? ("recent" in scope ? RECENT_COMMENT_CALLS : PERIOD_COMMENT_CALLS);
@@ -287,7 +287,7 @@ export async function replyToComment(
   // O Instagram só aceita resposta a comentário de primeiro nível: resposta a uma resposta entra na conversa do comentário pai.
   const targetIgId = comment.parentIgId || comment.igId;
   const now = opts.now ?? Date.now();
-  const api = new InstagramClient(accountToken(account), opts.fetchImpl ?? getDefaultFetch());
+  const api = instagramClientFor(account, opts.fetchImpl ?? getDefaultFetch());
   const replyIgId = await api.replyToComment(targetIgId, message);
   const name = session.user?.name || session.user?.email || "";
   const reply = await InstagramComment.findOneAndUpdate(

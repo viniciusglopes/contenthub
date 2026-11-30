@@ -39,6 +39,11 @@ export interface ISocialAccount extends Document {
   historyNote: string;
   canPublish: boolean | null;
   canPublishCheckedAt: Date | null;
+  /** Instagram: tipo do token. Documento antigo sem o campo = instagram_login. */
+  tokenKind: "instagram_login" | "facebook_login";
+  /** login unificado: Página do Facebook ligada à conta do Instagram (id e nome) */
+  igPageId: string;
+  igPageName: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -85,6 +90,12 @@ const SocialAccountSchema = new Schema<ISocialAccount>(
     // O token pode publicar? (null = ainda não conferido). Conferido lendo o limite de publicações.
     canPublish: { type: Boolean, default: null },
     canPublishCheckedAt: { type: Date, default: null },
+    // Login unificado (token EAA do Portfólio Empresarial, host graph.facebook.com) ou login do
+    // Instagram (token IGAA, host graph.instagram.com). Sem migração: ausente vale instagram_login.
+    // O id da conta do Instagram continua em accountId.
+    tokenKind: { type: String, enum: ["instagram_login", "facebook_login"], default: "instagram_login" },
+    igPageId: { type: String, default: "" },
+    igPageName: { type: String, default: "" },
   },
   { timestamps: true }
 );

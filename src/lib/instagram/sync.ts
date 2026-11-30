@@ -4,7 +4,7 @@ import { toObjectId } from "@/lib/tenant";
 import Post from "@/models/Post";
 import SocialAccount from "@/models/SocialAccount";
 import { InstagramAccountDaily, InstagramMedia, InstagramMediaDaily } from "@/models/InstagramMedia";
-import { FriendlyError, accountToken, toFriendly } from "./accounts";
+import { FriendlyError, accountToken, instagramClientFor, tokenKindOf, toFriendly } from "./accounts";
 import { syncComments } from "./comments";
 import { InstagramApiError, InstagramClient, type FetchLike, getDefaultFetch } from "./client";
 import { addDays, dayKey, dayRangeUnix, formatDateBR } from "./dates";
@@ -115,11 +115,16 @@ export async function syncAccount(
 
     // 1) Token: renova antes de vencer (e logo após 24h, para trocar a validade presumida pela real).
     const action = planTokenAction(
-      { obtainedAt: account.tokenObtainedAt, expiresAt: account.tokenExpiresAt, expiryEstimated: account.tokenExpiryEstimated },
+      { obtainedAt: account.tokenObtainedAt, expiresAt: account.tokenExpiresAt, expiryEstimated: account.tokenExpiryEstimated, kind: tokenKindOf(account) },
       now
     );
     if (action === "vencido")
-      throw new FriendlyError("O token venceu. Gere um novo no painel do app da Meta e cole em Configurações.", 400);
+      throw new FriendlyError(
+        tokenKindOf(account) === "facebook_login"
+          ? "O token venceu. Gere um novo no Portfólio Empresarial (Usuários do sistema) e cole em Configurações."
+          : "O token venceu. Gere um novo no painel do app da Meta e cole em Configurações.",
+        400
+      );
     if (action === "renovar") {
       try {
         const renewed = await renewToken(token, { fetchImpl, now });
@@ -135,7 +140,8 @@ export async function syncAccount(
       }
     }
 
-    client = new InstagramClient(token, fetchImpl);
+    // token pode ter acabado de ser renovado (só login do Instagram): o cliente usa o valor gravado
+    client = instagramClientFor(account, fetchImpl);
     const api = client;
     const today = dayKey(now);
     const overBudget = () => history && (api.calls >= maxCalls || Date.now() - startedAt > timeBudget);

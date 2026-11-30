@@ -4,6 +4,15 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { type PublicAccount, api, fmt, fmtDateTime, tokenLabel } from "./shared";
 
+interface IgChoice {
+  igUserId: string;
+  username: string;
+  name: string;
+  profilePictureUrl: string;
+  followersCount: number | null;
+  pageName: string;
+}
+
 interface ProjectOpt {
   _id: string;
   name: string;
@@ -41,6 +50,9 @@ export function InstagramConnectForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
   const [help, setHelp] = useState(false);
+  // Login unificado: o token enxerga várias contas do Instagram; a pessoa escolhe qual vai para o projeto.
+  const [choices, setChoices] = useState<IgChoice[] | null>(null);
+  const [igUserId, setIgUserId] = useState("");
   // Com o login liberado, colar token vira a alternativa (escondida atrás de um link).
   const useOauth = oauth && !account;
   const [paste, setPaste] = useState(!useOauth);
@@ -49,9 +61,17 @@ export function InstagramConnectForm({
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const r = await api<PublicAccount>("/api/instagram/connect", { project, token, accountId: account?._id });
+    const r = await api<PublicAccount & { choose?: IgChoice[] }>("/api/instagram/connect", {
+      project,
+      token,
+      accountId: account?._id,
+      igUserId: choices ? igUserId : undefined,
+    });
     setBusy(false);
-    if (r.ok && r.data) onDone(r.data);
+    if (r.ok && r.data?.choose) {
+      setChoices(r.data.choose);
+      setIgUserId("");
+    } else if (r.ok && r.data) onDone(r.data);
     else setError({ msg: r.error, field: r.field });
   }
 
@@ -117,19 +137,39 @@ export function InstagramConnectForm({
         <textarea
           id="ig-token"
           value={token}
-          onChange={(e) => setToken(e.target.value)}
+          onChange={(e) => {
+            setToken(e.target.value);
+            setChoices(null);
+          }}
           required
           rows={3}
           spellCheck={false}
           autoComplete="off"
-          placeholder="Cole aqui o token (começa com IG...)"
+          placeholder="Cole aqui o token (começa com IG... ou EAA...)"
           className={`${inputCls} font-mono text-xs break-all ${error && error.field !== "project" ? "border-red-500/60" : "border-gray-700"}`}
         />
         {error && error.field !== "project" && <p className="text-xs text-red-400 mt-1" role="alert">{error.msg}</p>}
         <p className="text-xs text-gray-500 mt-1">
           O nome da conta vem do próprio Instagram. O token fica guardado criptografado e não aparece mais na tela.
+          Aceita os dois tipos: o do login do Instagram (começa com IG) e o do login unificado da Meta (começa com EAA).
         </p>
       </div>
+      {choices && (
+        <fieldset className="space-y-2" data-testid="ig-choose-account">
+          <legend className="text-xs text-gray-400 mb-1">Esse token enxerga {choices.length} contas do Instagram. Qual vai para este projeto?</legend>
+          {choices.map((c) => (
+            <label key={c.igUserId} className="flex items-center gap-2 text-sm text-gray-200 bg-gray-800/60 border border-gray-700 rounded-lg px-3 py-2 cursor-pointer">
+              <input type="radio" name="ig-choice" value={c.igUserId} checked={igUserId === c.igUserId} onChange={() => setIgUserId(c.igUserId)} />
+              <span className="font-semibold">@{c.username || c.igUserId}</span>
+              <span className="text-xs text-gray-500 truncate">
+                {c.pageName ? `Página ${c.pageName}` : ""}
+                {c.followersCount != null ? ` · ${fmt(c.followersCount)} seguidores` : ""}
+              </span>
+            </label>
+          ))}
+          {error?.field === "igUserId" && <p className="text-xs text-red-400" role="alert">{error.msg}</p>}
+        </fieldset>
+      )}
       {isAdmin && (
         <button type="button" onClick={() => setHelp(!help)} className="text-xs text-gray-400 hover:text-gray-200 flex items-center gap-1">
           {help ? <ChevronUp size={12} /> : <ChevronDown size={12} />} Onde eu gero esse token?
@@ -144,10 +184,22 @@ export function InstagramConnectForm({
           <li>Copie o token e cole no campo acima. Ele vale 60 dias e o sistema renova sozinho.</li>
         </ol>
       )}
+      {isAdmin && help && (
+        <div className="text-xs text-gray-400 space-y-1" data-testid="ig-help-unificado">
+          <p className="font-semibold text-gray-300">App novo da Meta (login unificado, token EAA)</p>
+          <ol className="list-decimal pl-5 space-y-1">
+            <li>Em business.facebook.com, abra o Portfólio Empresarial e vá em Configurações, Usuários, Usuários do sistema.</li>
+            <li>Crie (ou escolha) um usuário do sistema e, em Atribuir ativos, dê acesso à Página do Facebook ligada ao Instagram e à conta do Instagram.</li>
+            <li>Clique em Gerar token, escolha o app do ContentHub e marque: instagram_basic, instagram_content_publish, instagram_manage_comments, instagram_manage_insights, instagram_manage_messages, pages_show_list, pages_read_engagement e business_management.</li>
+            <li>Em validade, prefira Nunca. Copie o token (começa com EAA) e cole no campo acima.</li>
+            <li>Se o token enxergar mais de uma conta do Instagram, o ContentHub pergunta qual vai para este projeto.</li>
+          </ol>
+        </div>
+      )}
       <div className="flex items-center gap-3 pt-1">
         <button
           type="submit"
-          disabled={busy || !token.trim() || !project}
+          disabled={busy || !token.trim() || !project || Boolean(choices && !igUserId)}
           className="flex-1 bg-brand-500 text-brand-ink font-bold py-2 rounded-lg hover:bg-brand-400 transition text-sm disabled:opacity-50"
         >
           {busy ? "Conferindo com o Instagram..." : account ? "Validar e trocar token" : "Validar e conectar"}
@@ -215,9 +267,11 @@ export function InstagramAccountStatus({ account, onChange }: { account: PublicA
         <button type="button" className={btn} disabled={Boolean(busy)} onClick={() => run("test")}>
           {busy === "test" ? "Testando..." : "Testar conexão"}
         </button>
-        <button type="button" className={btn} disabled={Boolean(busy)} onClick={() => run("renew")}>
-          {busy === "renew" ? "Renovando..." : "Renovar agora"}
-        </button>
+        {account.tokenKind !== "facebook_login" && (
+          <button type="button" className={btn} disabled={Boolean(busy)} onClick={() => run("renew")}>
+            {busy === "renew" ? "Renovando..." : "Renovar agora"}
+          </button>
+        )}
         <button type="button" className={btn} disabled={Boolean(busy)} onClick={() => run("sync")}>
           <RefreshCw size={12} className={`inline mr-1 ${busy === "sync" ? "animate-spin" : ""}`} />
           {busy === "sync" ? "Sincronizando..." : "Sincronizar agora"}

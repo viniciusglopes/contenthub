@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { Types } from "mongoose";
 import { FriendlyError, notFound } from "@/lib/errors";
-import { InstagramClient, getDefaultFetch, type FetchLike } from "@/lib/instagram/client";
-import { accountToken } from "@/lib/instagram/accounts";
+import { getDefaultFetch, type FetchLike } from "@/lib/instagram/client";
+import { instagramClientFor } from "@/lib/instagram/accounts";
 import { ensureMock } from "@/lib/instagram/mock";
 import { audit } from "@/lib/orgs";
 import type { Session } from "@/lib/session";
@@ -377,7 +377,7 @@ export async function subscribeAccount(org: Org, session: Session, accountId: un
   if (!sw.on) throw new FriendlyError(`${sw.message} Nada foi feito na Meta.`, 403);
   const account = await ownInstagramAccount(org, accountId);
   ensureMock();
-  const api = new InstagramClient(accountToken(account), opts.fetchImpl ?? getDefaultFetch());
+  const api = instagramClientFor(account, opts.fetchImpl ?? getDefaultFetch());
   const ok = await api.subscribeApp([...WEBHOOK_FIELDS]);
   await audit({ action: "automacao.webhook_assinado", actor: session.user, organization: org, target: String(account._id), ip: opts.ip, meta: { fields: WEBHOOK_FIELDS.join(","), ok } });
   return { ok, fields: [...WEBHOOK_FIELDS] };

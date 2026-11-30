@@ -161,6 +161,26 @@ export function mockFetch(nowFn: () => number = Date.now): FetchLike {
     if (path === "/access_token" && /curto/.test(token))
       return ok({ access_token: token.replace("curto", "longo"), token_type: "bearer", expires_in: 5_183_944 });
 
+    // Login unificado (token EAA, graph.facebook.com): Páginas do usuário do sistema com o Instagram
+    // ligado. "uma-conta" no token = só uma conta; "sem-conta" = Página sem Instagram.
+    if (u.hostname === "graph.facebook.com") {
+      if (path === "/me/accounts") {
+        if (/sem-conta/.test(token)) return ok({ data: [{ id: "1000000000000009", name: "Página sem Instagram" }] });
+        const pages = [
+          { id: "1000000000000001", name: "Hora de Mudar o Jogo", instagram_business_account: { id: MOCK_USER_ID, username: "horademudarojogo", name: "Hora de Mudar o Jogo", followers_count: 12512 } },
+          { id: "1000000000000002", name: "Loja da Ana", instagram_business_account: { id: "17841400000000222", username: "lojadaana", name: "Loja da Ana", followers_count: 3810 } },
+          { id: "1000000000000003", name: "Página sem Instagram" },
+        ];
+        return ok({ data: /uma-conta/.test(token) ? pages.slice(0, 1) : pages });
+      }
+      if (path === "/debug_token") return ok({ data: { is_valid: true, type: "SYSTEM_USER", expires_at: 0 } });
+      if (/^\/\d+$/.test(path) && (params.get("fields") || "").includes("username")) {
+        const id = path.slice(1);
+        const two = id === "17841400000000222";
+        return ok({ id, username: two ? "lojadaana" : "horademudarojogo", name: two ? "Loja da Ana" : "Hora de Mudar o Jogo", followers_count: two ? 3810 : 12512, follows_count: 310, media_count: 240 });
+      }
+    }
+
     // Token com "conta-<nome>" simula outra conta (para ver dois clientes com dados diferentes).
     const named = /conta-([a-z0-9_.]+)/.exec(token)?.[1];
     const seed = named ? [...named].reduce((n, c) => n + c.charCodeAt(0), 0) : 0;

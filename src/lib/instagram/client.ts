@@ -1,9 +1,49 @@
-// Cliente da "Instagram API com login do Instagram" (host graph.instagram.com).
-// Conferido na documentação oficial em 12/10/2026: versão v25.0.
+// Cliente do Instagram com dois caminhos (mesmos endpoints /{ig-user-id}/..., hosts diferentes):
+//   instagram_login  "Instagram API com login do Instagram": token IGAA..., host graph.instagram.com,
+//                    vale 60 dias e renova em /refresh_access_token.
+//   facebook_login   "login unificado" (Instagram API com login do Facebook para empresas): token EAA...
+//                    (de preferência token de usuário do sistema do Portfólio Empresarial), host
+//                    graph.facebook.com, sem renovação: o token não expira (ou vale 60 dias, se foi
+//                    gerado assim; aí é só gerar outro).
+// Conferido na documentação oficial em 12/10/2026 (login do Instagram) e 29/11/2026 (login unificado):
+// IG User no graph.facebook.com NÃO tem os campos user_id e account_type; o resto (media, insights
+// reach/views com metric_type=total_value, content_publishing_limit, media_publish, comments) espelha.
+// Versão: v25.0 continua valendo (a Meta já está na v27.0, de 04/11/2026); troque por IG_API_VERSION.
 // Nunca registrar a URL em log: ela carrega o token.
 
 export const IG_HOST = "https://graph.instagram.com";
+export const FB_GRAPH_HOST = "https://graph.facebook.com";
 export const IG_API_VERSION = process.env.IG_API_VERSION || "v25.0";
+
+export type IgTokenKind = "instagram_login" | "facebook_login";
+
+/** Token do login unificado (Facebook) começa com EAA; o do login do Instagram, com IG. */
+export function detectTokenKind(token: string): IgTokenKind {
+  return /^EAA/.test(String(token || "").trim()) ? "facebook_login" : "instagram_login";
+}
+
+export interface IgClientOptions {
+  kind?: IgTokenKind;
+  /** id da conta do Instagram (obrigatório no login unificado: lá /me é o usuário do sistema) */
+  igUserId?: string;
+  /** Página do Facebook ligada à conta (login unificado: usada no direct) */
+  pageId?: string;
+}
+
+export interface FacebookIgOption {
+  igUserId: string;
+  username: string;
+  name: string;
+  profilePictureUrl: string;
+  followersCount: number | null;
+  pageId: string;
+  pageName: string;
+}
+
+const FB_PERMISSION_MSG =
+  "O token não tem a permissão necessária. No Portfólio Empresarial, gere o token do usuário do sistema marcando: instagram_basic, instagram_content_publish, instagram_manage_comments, instagram_manage_insights, instagram_manage_messages, pages_show_list, pages_read_engagement e business_management. A Página e a conta do Instagram precisam estar atribuídas a esse usuário do sistema.";
+const FB_TOKEN_MSG =
+  "O token não é válido ou já venceu. Gere um novo no Portfólio Empresarial (Usuários do sistema) e cole aqui.";
 
 export interface FetchResponseLike {
   ok: boolean;
@@ -162,20 +202,54 @@ export class InstagramClient {
   /** Chamadas feitas à Meta por este cliente (para o limite de segurança do histórico). */
   calls = 0;
 
+  readonly kind: IgTokenKind;
+  private igUserId: string;
+  private pageId: string;
+  private pageToken: string | null = null;
+
   constructor(
     private token: string,
     private fetchImpl: FetchLike = getDefaultFetch(),
-    private version: string = IG_API_VERSION
-  ) {}
+    private version: string = IG_API_VERSION,
+    opts: IgClientOptions = {}
+  ) {
+    this.kind = opts.kind ?? "instagram_login";
+    this.igUserId = opts.igUserId || "";
+    this.pageId = opts.pageId || "";
+  }
+
+  get host(): string {
+    return this.kind === "facebook_login" ? FB_GRAPH_HOST : IG_HOST;
+  }
 
   private async call<T>(
     path: string,
     params: Record<string, string | number | boolean | undefined> = {},
     method: "GET" | "POST" = "GET",
-    versioned = true
+    versioned = true,
+    tokenOverride?: string
   ): Promise<T> {
-    const base = `${IG_HOST}${versioned ? `/${this.version}` : ""}${path}`;
-    const all = { ...params, access_token: this.token };
+    try {
+      return await this.rawCall<T>(path, params, method, versioned, tokenOverride);
+    } catch (e) {
+      // Mensagem certa para o caminho do Facebook (as permissões e o lugar de gerar são outros).
+      if (this.kind === "facebook_login" && e instanceof InstagramApiError) {
+        if (e.kind === "permissao") e.message = FB_PERMISSION_MSG;
+        if (e.kind === "token_invalido") e.message = FB_TOKEN_MSG;
+      }
+      throw e;
+    }
+  }
+
+  private async rawCall<T>(
+    path: string,
+    params: Record<string, string | number | boolean | undefined>,
+    method: "GET" | "POST",
+    versioned: boolean,
+    tokenOverride?: string
+  ): Promise<T> {
+    const base = `${this.host}${versioned ? `/${this.version}` : ""}${path}`;
+    const all = { ...params, access_token: tokenOverride ?? this.token };
     let res: FetchResponseLike;
     this.calls++;
     try {
@@ -202,6 +276,7 @@ export class InstagramClient {
   }
 
   async getMe(): Promise<IgProfile> {
+    if (this.kind === "facebook_login") return this.getIgUser(this.igUserId);
     const r = await this.call<Record<string, unknown> & { data?: Record<string, unknown>[] }>("/me", {
       fields: "user_id,username,name,account_type,followers_count,follows_count,media_count,profile_picture_url",
     });
@@ -218,6 +293,84 @@ export class InstagramClient {
     };
   }
 
+  /** Login unificado: perfil da conta do Instagram pelo id (no graph.facebook.com não há user_id nem account_type). */
+  async getIgUser(igUserId: string): Promise<IgProfile> {
+    if (!igUserId) throw new InstagramApiError("parametro", { metaMessage: "falta o id da conta do Instagram" });
+    const d = await this.call<Record<string, unknown>>(`/${igUserId}`, {
+      fields: "id,username,name,followers_count,follows_count,media_count,profile_picture_url",
+    });
+    return {
+      userId: String(d.id ?? igUserId),
+      username: String(d.username ?? ""),
+      name: d.name as string | undefined,
+      // conta ligada a uma Página é sempre profissional (Empresa ou Criador); a Meta não informa qual
+      accountType: undefined,
+      followersCount: d.followers_count as number | undefined,
+      followsCount: d.follows_count as number | undefined,
+      mediaCount: d.media_count as number | undefined,
+      profilePictureUrl: d.profile_picture_url as string | undefined,
+    };
+  }
+
+  /**
+   * Login unificado: contas do Instagram que o token enxerga, pelas Páginas atribuídas a ele
+   * (GET /me/accounts com instagram_business_account expandido). Páginas sem Instagram ficam de fora.
+   */
+  async listFacebookIgAccounts(maxPages = 10): Promise<FacebookIgOption[]> {
+    type Page = { id: string; name?: string; instagram_business_account?: Record<string, unknown> };
+    const out: FacebookIgOption[] = [];
+    let after: string | undefined;
+    for (let i = 0; i < maxPages; i++) {
+      const r = await this.call<{ data?: Page[]; paging?: { cursors?: { after?: string }; next?: string } }>("/me/accounts", {
+        fields: "id,name,instagram_business_account{id,username,name,profile_picture_url,followers_count}",
+        limit: 100,
+        after,
+      });
+      for (const p of r.data || []) {
+        const ig = p.instagram_business_account;
+        if (!ig?.id) continue;
+        out.push({
+          igUserId: String(ig.id),
+          username: String(ig.username ?? ""),
+          name: String(ig.name ?? ""),
+          profilePictureUrl: String(ig.profile_picture_url ?? ""),
+          followersCount: typeof ig.followers_count === "number" ? ig.followers_count : null,
+          pageId: String(p.id),
+          pageName: String(p.name ?? ""),
+        });
+      }
+      after = r.paging?.cursors?.after;
+      if (!r.paging?.next || !after) break;
+    }
+    // a mesma conta pode aparecer por mais de uma Página
+    return out.filter((o, i) => out.findIndex((x) => x.igUserId === o.igUserId) === i);
+  }
+
+  /**
+   * Login unificado: validade do token (0 = não expira). Melhor esforço: se a Meta não deixar
+   * o token conferir a si mesmo, devolve null e o token é tratado como sem validade.
+   */
+  async debugTokenExpiry(): Promise<{ expiresAt: Date | null } | null> {
+    try {
+      const r = await this.call<{ data?: { is_valid?: boolean; expires_at?: number } }>("/debug_token", { input_token: this.token });
+      const exp = Number(r.data?.expires_at || 0);
+      return { expiresAt: exp > 0 ? new Date(exp * 1000) : null };
+    } catch (e) {
+      if (e instanceof InstagramApiError && (e.kind === "token_invalido" || e.kind === "rede")) throw e;
+      return null;
+    }
+  }
+
+  /** Login unificado: token da Página (direct e webhook são da Página). Lido uma vez por cliente. */
+  private async getPageToken(): Promise<string> {
+    if (this.pageToken) return this.pageToken;
+    if (!this.pageId) throw new InstagramApiError("parametro", { metaMessage: "a conta não tem a Página do Facebook registrada; conecte de novo" });
+    const r = await this.call<{ access_token?: string }>(`/${this.pageId}`, { fields: "access_token" });
+    if (!r.access_token) throw new InstagramApiError("permissao");
+    this.pageToken = r.access_token;
+    return this.pageToken;
+  }
+
   /** Troca token curto (1h) por longo (60 dias). Só no servidor: usa o segredo do app. */
   async exchangeForLongLived(appSecret: string): Promise<{ accessToken: string; expiresIn: number }> {
     const r = await this.call<{ access_token: string; expires_in: number }>(
@@ -231,6 +384,8 @@ export class InstagramClient {
 
   /** Renova token longo. A Meta exige: token com mais de 24h e ainda não vencido. */
   async refreshLongLived(): Promise<{ accessToken: string; expiresIn: number }> {
+    if (this.kind === "facebook_login")
+      throw new InstagramApiError("parametro", { metaMessage: "token do login unificado não se renova por aqui" });
     const r = await this.call<{ access_token: string; expires_in: number }>(
       "/refresh_access_token",
       { grant_type: "ig_refresh_token" },
@@ -387,17 +542,25 @@ export class InstagramClient {
   //   POST /<IG_ID>/messages  recipient {id: IGSID} (dentro das 24h) ou {comment_id} (private reply,
   //   1 por comentário, até 7 dias). Nunca mandamos `tag` (HUMAN_AGENT exige App Review e humano).
 
+  // Login unificado (Messenger Platform para Instagram): POST /me/messages com o token da PÁGINA
+  // ligada à conta e a permissão instagram_manage_messages. NÃO conferido com token real.
   async sendMessage(igUserId: string, recipient: { id: string } | { comment_id: string }, message: Record<string, unknown>): Promise<{ messageId: string; recipientId: string }> {
-    const r = await this.call<{ message_id?: string; recipient_id?: string }>(
-      `/${igUserId}/messages`,
-      { recipient: JSON.stringify(recipient), message: JSON.stringify(message) },
-      "POST"
-    );
+    const body = { recipient: JSON.stringify(recipient), message: JSON.stringify(message) };
+    const r =
+      this.kind === "facebook_login"
+        ? await this.call<{ message_id?: string; recipient_id?: string }>("/me/messages", body, "POST", true, await this.getPageToken())
+        : await this.call<{ message_id?: string; recipient_id?: string }>(`/${igUserId}/messages`, body, "POST");
     return { messageId: String(r.message_id || ""), recipientId: String(r.recipient_id || "") };
   }
 
   /** Liga o webhook do app para esta conta (comments, messages, messaging_postbacks). ESCRITA. */
   async subscribeApp(fields: string[]): Promise<boolean> {
+    // Login unificado: a assinatura é da Página e os campos do Instagram ficam no painel do app.
+    // Sem conferência com token real, não fazemos essa escrita daqui.
+    if (this.kind === "facebook_login")
+      throw new InstagramApiError("parametro", {
+        metaMessage: "conta do login unificado: ligue o webhook do Instagram no painel do app da Meta (Webhooks) e assine a Página",
+      });
     const r = await this.call<{ success?: boolean }>("/me/subscribed_apps", { subscribed_fields: fields.join(",") }, "POST");
     return r.success === true;
   }

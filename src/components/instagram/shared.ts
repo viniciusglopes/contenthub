@@ -13,6 +13,9 @@ export interface PublicAccount {
   tokenExpiryEstimated: boolean;
   tokenDaysLeft: number | null;
   tokenAction: string | null;
+  /** instagram_login (token IG...) ou facebook_login (login unificado, token EAA...) */
+  tokenKind?: "instagram_login" | "facebook_login";
+  igPageName?: string;
   connected: boolean;
   username: string;
   accountType: string;
@@ -54,6 +57,7 @@ export async function api<T = unknown>(url: string, body?: unknown): Promise<{ o
 }
 
 export function tokenLabel(a: PublicAccount): { text: string; tone: "ok" | "warn" | "bad" } {
+  if (a.tokenKind === "facebook_login" && a.tokenDaysLeft == null) return { text: "não expira", tone: "ok" };
   if (a.tokenDaysLeft == null) return { text: "sem validade registrada", tone: "warn" };
   if (a.tokenDaysLeft < 0) return { text: `token venceu em ${fmtDay(a.tokenExpiresAt)}`, tone: "bad" };
   const approx = a.tokenExpiryEstimated ? " (previsão)" : "";

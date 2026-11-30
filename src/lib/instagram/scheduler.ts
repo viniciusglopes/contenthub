@@ -6,7 +6,7 @@ import { historyEntry, loadAssets, publishable } from "@/lib/workflow";
 import Organization from "@/models/Organization";
 import Post from "@/models/Post";
 import SocialAccount from "@/models/SocialAccount";
-import { accountToken } from "./accounts";
+import { instagramClientFor } from "./accounts";
 import { InstagramApiError, InstagramClient } from "./client";
 import { formatDateTimeBR } from "./dates";
 import { ensureMock } from "./mock";
@@ -214,7 +214,7 @@ async function advance(org: Org, post: any, lock: string, deps: SchedulerDeps): 
     const check = planPublish(publishable(post, assets));
     if (!check.ok) return await fail(check.errors.join(" "), "validacao");
     const plan: PublishPlan = check.plan;
-    const client: Client = deps.clientFor ? deps.clientFor(account) : new InstagramClient(accountToken(account));
+    const client: Client = deps.clientFor ? deps.clientFor(account) : instagramClientFor(account);
     const ig = account.accountId;
 
     const published = async (mediaId: string) => {
