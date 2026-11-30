@@ -6,7 +6,7 @@ import { Plus, Star, Trash2 } from "lucide-react";
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
 import { REEL_FONTS, STRUCTURES, type TemplateSettings, TEMPLATE_LIMITS as L, VOICES, defaultSettings } from "@/lib/studio/cenas-spec";
-import { PROVIDERS, cloudVoiceOf, voiceLabel } from "@/lib/studio/vozes";
+import { PROVIDERS, CLOUD_VOICES, LOCALE_LABEL, KIND_LABEL, acceptsPitch, cloudVoiceOf, previewUrl, voiceLabel } from "@/lib/studio/vozes";
 import type { TemplateT } from "./CenasTab";
 import { Card, Field, Notice, linkBtn } from "./shared";
 
@@ -97,10 +97,28 @@ export default function PadroesTab({ project }: { project: string }) {
         <Card title="Voz e ritmo">
           <div className="grid gap-3 md:grid-cols-[1fr_150px_150px]">
             <Field label="Voz" hint="mais vozes em Estúdio › Vozes">
-              <select className={fieldCls()} value={s.voice.provider ? `nuvem:${s.voice.name}` : s.voice.name} onChange={(e) => { const v = e.target.value; set({ voice: v.startsWith("nuvem:") ? { ...s.voice } : { name: v, rate: s.voice.rate, pitch: s.voice.pitch } }); }} data-testid="padrao-voz">
-                {s.voice.provider && <optgroup label={`${PROVIDERS[s.voice.provider].label} (escolhida em Vozes)`}><option value={`nuvem:${s.voice.name}`}>{(() => { const a = cloudVoiceOf(s.voice.provider, s.voice.name); return a ? `${voiceLabel(a)} · ${PROVIDERS[a.provider].label}${s.voice.style ? ` · ${s.voice.style}` : ""}` : s.voice.name; })()}</option></optgroup>}
+              <div className="flex gap-2">
+              <select className={fieldCls()} value={s.voice.provider ? `nuvem:${s.voice.provider}:${s.voice.name}` : s.voice.name} onChange={(e) => {
+                const v = e.target.value;
+                if (v.startsWith("nuvem:")) {
+                  const [, prov, ...rest] = v.split(":"); const id = rest.join(":");
+                  const a = cloudVoiceOf(prov, id);
+                  if (!a) return;
+                  set({ voice: { name: a.id, provider: a.provider, rate: s.voice.rate, pitch: acceptsPitch(a) ? s.voice.pitch : 0, ...(s.voice.provider === a.provider && s.voice.name === a.id && s.voice.style ? { style: s.voice.style } : {}) } as typeof s.voice });
+                } else set({ voice: { name: v, rate: s.voice.rate, pitch: s.voice.pitch } });
+              }} data-testid="padrao-voz">
+                {s.voice.provider && !cloudVoiceOf(s.voice.provider, s.voice.name) && <option value={`nuvem:${s.voice.provider}:${s.voice.name}`}>{s.voice.name}</option>}
+                {(["azure", "google"] as const).flatMap((prov) => (["M", "F"] as const).map((g) => {
+                  const list = CLOUD_VOICES.filter((c) => c.provider === prov && c.gender === g).sort((a, b) => a.locale.localeCompare(b.locale) || a.name.localeCompare(b.name));
+                  if (!list.length) return null;
+                  return <optgroup key={`${prov}-${g}`} label={`${PROVIDERS[prov].label} · ${g === "M" ? "masculinas" : "femininas"}`}>{list.map((c) => <option key={c.id} value={`nuvem:${c.provider}:${c.id}`}>{`${voiceLabel(c)} · ${LOCALE_LABEL[c.locale] || c.locale} · ${KIND_LABEL[c.kind]}`}</option>)}</optgroup>;
+                }))}
                 <optgroup label="Grátis (edge-tts)">{VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</optgroup>
               </select>
+              {s.voice.provider && cloudVoiceOf(s.voice.provider, s.voice.name)?.preview && (
+                <button type="button" className={ghostBtn} title="Ouvir prévia" onClick={() => { const a = cloudVoiceOf(s.voice.provider, s.voice.name); if (a) new Audio(previewUrl(a)).play().catch(() => {}); }}>▶</button>
+              )}
+              </div>
             </Field>
             <Field label={`Velocidade ${s.voice.rate > 0 ? "+" : ""}${s.voice.rate}%`}><input type="range" min={L.rate[0]} max={L.rate[1]} value={s.voice.rate} onChange={(e) => set({ voice: { ...s.voice, rate: Number(e.target.value) } })} className="w-full mt-2" /></Field>
             <Field label={`Tom ${s.voice.pitch > 0 ? "+" : ""}${s.voice.pitch} Hz`}><input type="range" min={L.pitch[0]} max={L.pitch[1]} value={s.voice.pitch} onChange={(e) => set({ voice: { ...s.voice, pitch: Number(e.target.value) } })} className="w-full mt-2" /></Field>
