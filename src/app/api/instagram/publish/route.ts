@@ -24,6 +24,7 @@ export const POST = route("org", async ({ org, body, id, session }) => {
   }
   if (!session!.canManage) throw new FriendlyError("Só o dono da conta pode publicar.", 403);
   if (!sw.on) throw new FriendlyError(`${sw.message} Nada foi publicado.`, 403);
+  if (post.publishMode === "celular") throw new FriendlyError("Esse post está no modo \"pelo celular\": ele não sai pela API. Abra a página de postar pelo celular.", 409);
   if (post.status !== "scheduled" || !post.approval?.at) throw new FriendlyError("O post precisa estar aprovado para ser publicado.", 409);
   const now = new Date(nowMs());
   await Post.updateOne({ _id: postId, organization: org, status: "scheduled" }, { $set: { publishAt: now, "publish.dueAt": now, "publish.nextAttemptAt": null } });

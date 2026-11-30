@@ -234,7 +234,8 @@ export async function attachMedia(org: Org, postId: Types.ObjectId, ids: unknown
   if (found.some((a) => a.post && String(a.post) !== String(postId)))
     throw new FriendlyError("Essa mídia já está em outro post. Envie o arquivo de novo.", 409, "media");
   await MediaAsset.updateMany({ organization: org, _id: { $in: wanted } }, { $set: { post: postId } });
-  await deleteAssets(org, { post: postId, _id: { $nin: wanted } });
+  // a versão "só voz" de um vídeo (variantOf) segue enquanto o vídeo de origem estiver no post
+  await deleteAssets(org, { post: postId, _id: { $nin: wanted }, variantOf: { $nin: wanted } });
   return wanted;
 }
 

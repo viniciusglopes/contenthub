@@ -8,6 +8,7 @@ import { ensureMock } from "@/lib/instagram/mock";
 import { type PublishablePost, planPublish, publishEnabled } from "@/lib/instagram/publish";
 import { assetExists, mediaPublicUrl, publicAsset } from "@/lib/media/store";
 import { IG_LIMITS } from "@/lib/media/specs";
+import { markPostedFromPhone } from "@/lib/mobile";
 import { audit } from "@/lib/orgs";
 import type { Session } from "@/lib/session";
 import MediaAsset from "@/models/MediaAsset";
@@ -26,8 +27,9 @@ import SocialAccount from "@/models/SocialAccount";
 type Org = Types.ObjectId;
 
 /** Estados em que o post está "valendo" para o agendador ou esperando decisão. */
-export const APPROVED_STATES = ["scheduled", "failed", "missed"];
-export const QUEUE_STATES = ["pending", "approved", "failed", "missed"];
+export const APPROVED_STATES = ["scheduled", "failed", "missed", "mobile"];
+/** "mobile" = pronto para postar pelo celular: aparece na fila com contador próprio */
+export const QUEUE_STATES = ["pending", "approved", "failed", "missed", "mobile"];
 
 /** Momento exato (UTC) de um dia + horário de Brasília. */
 export function publishAtOf(post: { scheduledDate: Date | string; scheduledTime: string }): Date | null {
@@ -126,10 +128,13 @@ export async function checkPost(org: Org, post: any, opts: { now?: number; probe
   const fmt = post.format as string;
   const images = assets.filter((a) => a.kind === "image").length;
   const videos = assets.length - images;
-  const supported = ["post", "carrossel", "reel"].includes(fmt);
+  // modo celular: não passa pela API, então não precisa da conta com permissão de publicar nem
+  // do endereço público para a Meta baixar; o vídeo ainda precisa estar no padrão do Reels.
+  const celular = post.publishMode === "celular";
+  const supported = celular ? fmt === "reel" : ["post", "carrossel", "reel"].includes(fmt);
 
   add("rede", (post.platforms || []).includes("instagram"), "Marcado para o Instagram", (post.platforms || []).includes("instagram") ? "" : "Marque Instagram nas redes do post.");
-  add("formato", supported, "Formato que sai sozinho", supported ? "" : `"${fmt}" ainda não é publicado automaticamente (só Post, Carrossel e Reel). Troque o formato ou publique por fora.`);
+  add("formato", supported, celular ? "Reel para postar pelo celular" : "Formato que sai sozinho", supported ? "" : celular ? "O modo \"pelo celular\" é para Reel. Troque o formato ou volte para a publicação automática." : `"${fmt}" ainda não é publicado automaticamente (só Post, Carrossel e Reel). Troque o formato ou publique por fora.`);
 
   let mediaMsg = "";
   if (!assets.length) mediaMsg = (post.mediaUrls || []).length ? "" : "Falta enviar a imagem ou o vídeo.";
@@ -141,7 +146,7 @@ export async function checkPost(org: Org, post: any, opts: { now?: number; probe
     if (bad.length) mediaMsg = bad.join(" ");
   }
   if (!mediaMsg) for (const a of assets) if (!(await assetExists(org, a.file))) mediaMsg = "O arquivo de uma mídia não está mais no servidor. Envie de novo.";
-  if (!mediaMsg && assets.length && !mediaPublicUrl(org, assets[0].file)) mediaMsg = "O endereço público do sistema não está configurado (APP_URL em https). Avise o suporte.";
+  if (!mediaMsg && !celular && assets.length && !mediaPublicUrl(org, assets[0].file)) mediaMsg = "O endereço público do sistema não está configurado (APP_URL em https). Avise o suporte.";
   add("midia", !mediaMsg, "Mídia enviada e no padrão do Instagram", mediaMsg || (assets.length ? `${assets.length} ${assets.length === 1 ? "arquivo" : "arquivos"}` : ""));
 
   const plan = planPublish(publishable(post, assets));
@@ -150,7 +155,7 @@ export async function checkPost(org: Org, post: any, opts: { now?: number; probe
   if (mentions > IG_LIMITS.caption.mentions) captionErrors.push(`A legenda marca mais de ${IG_LIMITS.caption.mentions} perfis.`);
   add("legenda", captionErrors.length === 0, "Legenda dentro do limite", captionErrors.join(" "));
   // qualquer outra recusa do publicador que as conferências acima não cobriram
-  if (!plan.ok && supported && !mediaMsg && items.every((i) => i.ok)) {
+  if (!plan.ok && supported && !celular && !mediaMsg && items.every((i) => i.ok)) {
     const rest = plan.errors.filter((e) => !/legenda|hashtag|Aprovado ou Agendado/i.test(e));
     if (rest.length) add("plano", false, "Pronto para o Instagram", rest.join(" "));
   }
@@ -158,9 +163,9 @@ export async function checkPost(org: Org, post: any, opts: { now?: number; probe
   if (!opts.skipDate) {
     const at = publishAtOf(post);
     const future = Boolean(at && at.getTime() > now);
-    add("data", future, "Data e hora no futuro", at ? (future ? `Sai em ${formatDateTimeBR(at)}` : `${formatDateTimeBR(at)} já passou. Escolha outra data ou horário.`) : "Informe data e horário.");
+    add("data", future, "Data e hora no futuro", at ? (future ? (celular ? `Fica pronto para postar pelo celular em ${formatDateTimeBR(at)}` : `Sai em ${formatDateTimeBR(at)}`) : `${formatDateTimeBR(at)} já passou. Escolha outra data ou horário.`) : "Informe data e horário.");
   }
-  items.push(await accountCheck(org, post, opts.probe === true, now));
+  if (!celular) items.push(await accountCheck(org, post, opts.probe === true, now));
   return { ok: items.every((i) => i.ok), items, missing: items.filter((i) => !i.ok).map((i) => i.detail || i.label) };
 }
 
@@ -180,6 +185,8 @@ export async function workflowAction(
 ): Promise<any> {
   const org = s.orgId;
   const now = input.now ?? nowMs();
+  // modo celular: qualquer pessoa da equipe marca como publicado (quem postou no app)
+  if (action === "mobile_posted") return markPostedFromPhone(s, postId, { ip: input.ip, now });
   const who = actorName(s);
   const post: any = await Post.findOne({ _id: postId, organization: org });
   if (!post) throw notFound("Post");
@@ -209,7 +216,7 @@ export async function workflowAction(
     const updated = await move(["draft", "pending", "approved"], {
       ...CLEAN_PUBLISH, status: "scheduled", publishAt: at, "publish.dueAt": at,
       "approval.by": s.user._id, "approval.byName": who, "approval.at": new Date(now), "review.note": "",
-    }, pushHistory("aprovado", who, `Sai em ${formatDateTimeBR(at)}`));
+    }, pushHistory("aprovado", who, post.publishMode === "celular" ? `Pronto para postar pelo celular em ${formatDateTimeBR(at)}` : `Sai em ${formatDateTimeBR(at)}`));
     await audit({ action: "post.aprovado", actor: s.user, organization: org, target: String(postId), ip: input.ip, meta: { ...meta, publishAt: at } });
     return updated;
   }
@@ -217,8 +224,8 @@ export async function workflowAction(
   if (action === "adjust") {
     ownerOnly("pedir ajuste");
     const note = String(input.note || "").trim().slice(0, 500);
-    if (!["pending", "approved", "scheduled"].includes(post.status)) throw new FriendlyError("Esse post não está aguardando aprovação.", 409);
-    const updated = await move(["pending", "approved", "scheduled"], {
+    if (!["pending", "approved", "scheduled", "mobile"].includes(post.status)) throw new FriendlyError("Esse post não está aguardando aprovação.", 409);
+    const updated = await move(["pending", "approved", "scheduled", "mobile"], {
       ...CLEAN_PUBLISH, status: "draft", publishAt: null, "approval.by": null, "approval.byName": "", "approval.at": null,
       "review.note": note || "Precisa de ajuste.", "review.noteByName": who, "review.noteAt": new Date(now),
     }, pushHistory("ajuste", who, note));
@@ -227,9 +234,9 @@ export async function workflowAction(
   }
 
   if (action === "draft") {
-    if (!["pending", "approved", "scheduled", "failed", "missed"].includes(post.status)) throw new FriendlyError("Esse post não pode voltar para rascunho.", 409);
+    if (!["pending", "approved", "scheduled", "failed", "missed", "mobile"].includes(post.status)) throw new FriendlyError("Esse post não pode voltar para rascunho.", 409);
     if (post.publish?.uncertain) throw new FriendlyError("Confira primeiro no Instagram se esse post saiu e escolha: marcar como publicado ou tentar de novo.", 409);
-    return move(["pending", "approved", "scheduled", "failed", "missed"], {
+    return move(["pending", "approved", "scheduled", "failed", "missed", "mobile"], {
       ...CLEAN_PUBLISH, status: "draft", publishAt: null, "approval.by": null, "approval.byName": "", "approval.at": null,
     }, pushHistory("rascunho", who, post.status === "scheduled" ? "Agendamento cancelado" : ""));
   }
@@ -237,6 +244,7 @@ export async function workflowAction(
   if (action === "retry") {
     ownerOnly("mandar publicar de novo");
     if (!["failed", "missed"].includes(post.status)) throw new FriendlyError("Esse post não está com falha.", 409);
+    if (post.publishMode === "celular") throw new FriendlyError("Esse post é postado pelo celular: abra a página de postar pelo celular.", 409);
     if (!post.approval?.at) throw new FriendlyError("Esse post precisa ser aprovado de novo.", 409);
     if (post.publish?.uncertain && !input.confirm)
       throw new FriendlyError("O Instagram pode ter publicado esse post. Confira no perfil antes: se saiu, marque como publicado; se não saiu, confirme para tentar de novo.", 409);
@@ -255,7 +263,7 @@ export async function workflowAction(
   if (action === "mark_posted") {
     ownerOnly("marcar como publicado");
     if (post.status === "posted") return post;
-    const updated = await move(["draft", "pending", "approved", "scheduled", "failed", "missed"], { ...CLEAN_PUBLISH, status: "posted" }, pushHistory("marcado_publicado", who, "Marcado como publicado à mão"));
+    const updated = await move(["draft", "pending", "approved", "scheduled", "failed", "missed", "mobile"], { ...CLEAN_PUBLISH, status: "posted" }, pushHistory("marcado_publicado", who, "Marcado como publicado à mão"));
     await audit({ action: "post.marcado_publicado", actor: s.user, organization: org, target: String(postId), ip: input.ip, meta });
     return updated;
   }

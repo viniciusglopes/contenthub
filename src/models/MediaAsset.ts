@@ -26,6 +26,8 @@ const MediaAssetSchema = new Schema(
     /** o que impede (level "erro") ou pode atrapalhar (level "aviso") a publicação */
     problems: { type: [{ _id: false, code: String, level: String, message: String }], default: [] },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    /** versão derivada de outro arquivo do mesmo post (ex.: o Reel só com a voz, para postar pelo celular) */
+    variantOf: { type: Schema.Types.ObjectId, ref: "MediaAsset", default: null },
     /**
      * Só em kind "cena" (biblioteca de cenas do Reel com cenas): clipe já normalizado em 1080x1920,
      * 30 fps, sem áudio. Licença e origem são obrigatórias (ver src/lib/studio/cenas.ts).

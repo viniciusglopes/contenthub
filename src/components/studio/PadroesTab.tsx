@@ -9,6 +9,7 @@ import { REEL_FONTS, STRUCTURES, type TemplateSettings, TEMPLATE_LIMITS as L, VO
 import { PROVIDERS, CLOUD_VOICES, LOCALE_LABEL, KIND_LABEL, acceptsPitch, cloudVoiceOf, previewUrl, voiceLabel } from "@/lib/studio/vozes";
 import type { TemplateT } from "./CenasTab";
 import { Card, Field, Notice, linkBtn } from "./shared";
+import TrilhaPicker from "./TrilhaPicker";
 
 const COLORS: { key: keyof TemplateSettings["colors"]; label: string }[] = [
   { key: "highlight", label: "Destaque dos cartões" },
@@ -124,11 +125,11 @@ export default function PadroesTab({ project }: { project: string }) {
             <Field label={`Tom ${s.voice.pitch > 0 ? "+" : ""}${s.voice.pitch} Hz`}><input type="range" min={L.pitch[0]} max={L.pitch[1]} value={s.voice.pitch} onChange={(e) => set({ voice: { ...s.voice, pitch: Number(e.target.value) } })} className="w-full mt-2" /></Field>
             <Field label={`Corte de cena a cada ${s.cutSeconds.toLocaleString("pt-BR")} s`}><input type="range" min={L.cut[0]} max={L.cut[1]} step={0.1} value={s.cutSeconds} onChange={(e) => set({ cutSeconds: Number(e.target.value) })} className="w-full mt-2" /></Field>
             <Field label="Duração alvo (s)"><input type="number" className={fieldCls()} min={L.target[0]} max={L.target[1]} value={s.targetSeconds} onChange={(e) => set({ targetSeconds: Number(e.target.value) })} /></Field>
-            <div className="flex flex-col gap-1 text-sm text-gray-200 md:pt-4">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={s.music.on} onChange={(e) => set({ music: { ...s.music, on: e.target.checked } })} />Trilha suave</label>
-              {s.music.on && <input type="range" aria-label="Volume da trilha" min={0} max={L.volume[1]} step={0.01} value={s.music.volume} onChange={(e) => set({ music: { ...s.music, volume: Number(e.target.value) } })} />}
-            </div>
           </div>
+        </Card>
+
+        <Card title="Trilha" hint="Biblioteca própria (sem direito autoral de terceiros), a sua trilha ou sem trilha. A trilha abaixa sozinha enquanto a voz fala.">
+          <TrilhaPicker music={s.music} onChange={(music) => set({ music })} />
         </Card>
 
         <Card title="Visual" hint="Cores, fontes, legenda e cartão do gancho. O texto do topo e o @ em branco usam o kit de marca.">

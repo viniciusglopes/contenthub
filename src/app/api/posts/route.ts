@@ -3,6 +3,7 @@ import { attachMedia } from "@/lib/media/store";
 import { postInput } from "@/lib/posts";
 import { toObjectId } from "@/lib/tenant";
 import { QUEUE_STATES, historyEntry, publicPosts } from "@/lib/workflow";
+import { promoteMobileDue } from "@/lib/mobile";
 import Post from "@/models/Post";
 import "@/models/Project";
 import { projectOf } from "@/lib/instagram/data";
@@ -12,7 +13,10 @@ export const GET = route("org", async ({ org, req }) => {
   const q = req.nextUrl.searchParams;
   const filter: Record<string, unknown> = { organization: org };
   if (q.get("project")) filter.project = toObjectId(q.get("project")) ?? null;
-  if (q.get("fila") === "aprovacao") filter.status = { $in: QUEUE_STATES };
+  if (q.get("fila") === "aprovacao") {
+    await promoteMobileDue(org); // sem depender do cron: o horário chegou, já aparece em "Para postar pelo celular"
+    filter.status = { $in: QUEUE_STATES };
+  }
   else {
     if (q.get("status")) filter.status = String(q.get("status"));
     const range: Record<string, Date> = {};

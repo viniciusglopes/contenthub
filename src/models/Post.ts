@@ -25,6 +25,8 @@ export interface IPost extends Document {
   history: { at: Date; type: string; by: string; note: string }[];
   origin: string;
   blockers: string[];
+  publishMode: PublishMode;
+  mobile: MobileState;
   externalIds: Record<string, string>;
   metrics: {
     views?: number;
@@ -39,8 +41,31 @@ export interface IPost extends Document {
 
 // rascunho -> aguardando aprovação -> aprovado/agendado -> publicando -> publicado | falhou | perdeu o horário
 // ("approved" é do fluxo antigo, sem registro de quem aprovou: vale como aguardando aprovação)
-export const POST_STATUSES = ["draft", "pending", "approved", "scheduled", "publishing", "posted", "failed", "missed"] as const;
+// "mobile" = pronto para postar pelo celular (modo "celular", o horário chegou)
+export const POST_STATUSES = ["draft", "pending", "approved", "scheduled", "publishing", "posted", "failed", "missed", "mobile"] as const;
 export type PostStatus = (typeof POST_STATUSES)[number];
+
+/**
+ * Como o post sai: "api" = o agendador publica pela API do Instagram; "celular" = no horário o post
+ * vira "pronto para postar pelo celular" (status "mobile") e alguém posta pelo app, escolhendo o áudio
+ * em alta. O agendador NUNCA chama a API para um post "celular".
+ */
+export const PUBLISH_MODES = ["api", "celular"] as const;
+export type PublishMode = (typeof PUBLISH_MODES)[number];
+export interface MobileState {
+  /** o mesmo vídeo só com a voz (sem trilha), quando o Estúdio gerou com trilha */
+  voiceAsset: Types.ObjectId | null;
+  readyAt: Date | null;
+  /** aviso externo enviado (ainda não existe canal: fica null; um avisador futuro pega os null) */
+  notifiedAt: Date | null;
+  postedAt: Date | null;
+  postedBy: Types.ObjectId | null;
+  postedByName: string;
+  /** esperando a próxima sincronização achar a mídia publicada no perfil */
+  matchPending: boolean;
+  matchedAt: Date | null;
+  matchNote: string;
+}
 
 /** Estado do agendador para este post. Só o agendador escreve aqui. */
 export interface PublishState {
@@ -127,6 +152,18 @@ const PostSchema = new Schema<IPost>(
     /** "estudio" = gerado no Estúdio; blockers = o que impede aprovar (ex.: falta o registro profissional na arte) */
     origin: { type: String, default: "" },
     blockers: { type: [String], default: [] },
+    publishMode: { type: String, enum: PUBLISH_MODES, default: "api" },
+    mobile: {
+      voiceAsset: { type: Schema.Types.ObjectId, ref: "MediaAsset", default: null },
+      readyAt: { type: Date, default: null },
+      notifiedAt: { type: Date, default: null },
+      postedAt: { type: Date, default: null },
+      postedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+      postedByName: { type: String, default: "" },
+      matchPending: { type: Boolean, default: false },
+      matchedAt: { type: Date, default: null },
+      matchNote: { type: String, default: "" },
+    },
     externalIds: { type: Map, of: String, default: {} },
     metrics: {
       views: Number,
@@ -144,5 +181,6 @@ PostSchema.index({ organization: 1, scheduledDate: 1 });
 PostSchema.index({ project: 1, scheduledDate: 1 });
 PostSchema.index({ status: 1, scheduledDate: 1 });
 PostSchema.index({ organization: 1, status: 1, publishAt: 1 });
+PostSchema.index({ organization: 1, "mobile.matchPending": 1 });
 
 export default mongoose.models.Post || mongoose.model<IPost>("Post", PostSchema);

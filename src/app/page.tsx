@@ -395,7 +395,8 @@ export default function Home() {
     if (a.platform === "instagram" && a.username && pid && a.active) acc[pid] = a.username;
     return acc;
   }, {});
-  const queueCount = (queue || []).filter((p) => (me?.canManage ? true : false) && ["pending", "failed", "missed"].includes(flowStatus(p.status))).length;
+  // "pronto para postar pelo celular" conta para todos da equipe (qualquer um pode postar pelo app)
+  const queueCount = (queue || []).filter((p) => p.status === "mobile" || ((me?.canManage ? true : false) && ["pending", "failed", "missed"].includes(flowStatus(p.status)))).length;
 
   function copyCaption(caption: string, id: string) {
     navigator.clipboard.writeText(caption);

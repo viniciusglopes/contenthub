@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
-import { type PublicAccount, api, fmt, fmtDateTime, tokenLabel } from "./shared";
+import { type PublicAccount, accountTypeInfo, api, fmt, fmtDateTime, tokenLabel } from "./shared";
 
 interface IgChoice {
   igUserId: string;
@@ -263,6 +263,16 @@ export function InstagramAccountStatus({ account, onChange }: { account: PublicA
         <span className={tk.tone === "bad" ? "text-red-400" : tk.tone === "warn" ? "text-yellow-400" : "text-gray-300"}>{tk.text}</span>
         {account.lastSync && <span className="text-gray-500"> · sincronizada {fmtDateTime(account.lastSync)}</span>}
       </p>
+      {(() => {
+        const at = accountTypeInfo(account.accountType);
+        return (
+          <p className="text-xs" data-testid="ig-account-type">
+            <span className="text-gray-400">Tipo de conta: </span>
+            <span className={at.tone === "ok" ? "text-green-400 font-semibold" : at.tone === "warn" ? "text-yellow-300 font-semibold" : "text-gray-300"}>{at.label}</span>
+            <span className="block text-gray-500 mt-0.5">{at.hint}</span>
+          </p>
+        );
+      })()}
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btn} disabled={Boolean(busy)} onClick={() => run("test")}>
           {busy === "test" ? "Testando..." : "Testar conexão"}

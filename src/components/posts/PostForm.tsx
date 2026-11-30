@@ -40,6 +40,7 @@ export default function PostForm({
     content: post?.content || "",
     productionNotes: post?.productionNotes || "",
     cta: post?.cta || "",
+    publishMode: (post?.publishMode || "api") as "api" | "celular",
   });
   const [media, setMedia] = useState<MediaItem[]>(post?.media || []);
   const [saving, setSaving] = useState(false);
@@ -58,7 +59,7 @@ export default function PostForm({
     e.preventDefault();
     setSaving(true);
     setError(null);
-    const body = { ...f, hashtags, media: media.map((m) => m._id) };
+    const body = { ...f, publishMode: f.format === "reel" ? f.publishMode : "api", hashtags, media: media.map((m) => m._id) };
     const r = post ? await send<PostT>("PUT", `/api/posts/${post._id}`, body) : await send<PostT>("POST", "/api/posts", body);
     setSaving(false);
     if (!r.ok || !r.data) return setError({ msg: r.error, field: r.field });
@@ -103,6 +104,20 @@ export default function PostForm({
                 <div className="mt-1"><MediaUploader items={media} onChange={setMedia} format={f.format} /></div>
                 {fmt && !fmt.auto && <p className="mt-1 text-xs text-gray-400">Esse formato ainda não sai sozinho: o post fica no calendário e você publica por fora.</p>}
               </div>
+              {f.format === "reel" && (
+                <fieldset className="border border-gray-800 rounded-lg p-3" data-testid="pf-modo">
+                  <legend className={`${label} px-1`}>Como este Reel sai</legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(["api", "celular"] as const).map((m) => (
+                      <label key={m} className={`flex items-start gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm ${f.publishMode === m ? "border-brand-500 bg-brand-500/10 text-gray-100" : "border-gray-700 text-gray-300"}`}>
+                        <input type="radio" name="pf-modo" className="mt-1" checked={f.publishMode === m} onChange={() => setF((x) => ({ ...x, publishMode: m }))} />
+                        <span>{m === "api" ? "Automático (API)" : "Pelo celular"}<span className="block text-xs text-gray-400">{m === "api" ? "o ContentHub publica sozinho no horário" : "no horário fica pronto para você postar pelo app e escolher o áudio em alta"}</span></span>
+                      </label>
+                    ))}
+                  </div>
+                  {f.publishMode === "celular" && <p className="mt-2 text-xs text-gray-400">Use um vídeo só com a voz (sem música): a música você escolhe no Instagram. Vídeos do Estúdio já guardam uma versão só com voz.</p>}
+                </fieldset>
+              )}
 
               <div>
                 <div className="flex items-end justify-between">

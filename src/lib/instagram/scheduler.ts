@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Types } from "mongoose";
 import { nowMs } from "@/lib/clock";
+import { promoteMobileDue } from "@/lib/mobile";
 import { audit } from "@/lib/orgs";
 import { historyEntry, loadAssets, publishable } from "@/lib/workflow";
 import Organization from "@/models/Organization";
@@ -107,13 +108,18 @@ export interface RunReport {
   missed: number;
   waiting: number;
   skippedOrganizations: number;
+  /** posts do modo celular que ficaram "prontos para postar pelo celular" nesta rodada */
+  mobileReady: number;
 }
 
 /** Uma rodada do agendador, em todas as organizações com a publicação ligada. */
 export async function runDue(deps: SchedulerDeps = {}): Promise<RunReport> {
-  const report: RunReport = { enabled: publishEnabled(), message: "", organizations: [], published: 0, failed: 0, missed: 0, waiting: 0, skippedOrganizations: 0 };
+  const report: RunReport = { enabled: publishEnabled(), message: "", organizations: [], published: 0, failed: 0, missed: 0, waiting: 0, skippedOrganizations: 0, mobileReady: 0 };
+  // modo "postar pelo celular": não publica nada, só marca "pronto" no horário (vale com a publicação desligada)
+  const active: any[] = await Organization.find({ active: true }).select("_id").lean();
+  for (const o of active) report.mobileReady += await promoteMobileDue(o._id, (deps.now ?? nowMs)());
   if (!report.enabled) {
-    report.message = "Publicação automática desligada (IG_PUBLISH_ENABLED). Nada foi publicado.";
+    report.message = `Publicação automática desligada (IG_PUBLISH_ENABLED). Nada foi publicado.${report.mobileReady ? ` ${report.mobileReady} post(s) ficaram prontos para postar pelo celular.` : ""}`;
     return report;
   }
   ensureMock();
@@ -132,7 +138,7 @@ export async function runDue(deps: SchedulerDeps = {}): Promise<RunReport> {
       else report.waiting++;
     }
   }
-  report.message = `${report.published} publicado(s), ${report.failed} com falha, ${report.missed} que perderam o horário, ${report.waiting} aguardando.`;
+  report.message = `${report.published} publicado(s), ${report.failed} com falha, ${report.missed} que perderam o horário, ${report.waiting} aguardando, ${report.mobileReady} pronto(s) para postar pelo celular.`;
   return report;
 }
 
@@ -142,7 +148,7 @@ export async function runOrganization(org: Org, deps: SchedulerDeps = {}): Promi
   const max = deps.maxPerRun ?? 10;
   const only = deps.onlyPosts ? { _id: { $in: deps.onlyPosts } } : {};
   const due: any[] = await Post.find({
-    organization: org, status: "scheduled", publishAt: { $lte: new Date(now) }, "approval.at": { $ne: null }, ...only,
+    organization: org, status: "scheduled", publishMode: { $ne: "celular" }, publishAt: { $lte: new Date(now) }, "approval.at": { $ne: null }, ...only,
     $or: [{ "publish.nextAttemptAt": null }, { "publish.nextAttemptAt": { $lte: new Date(now) } }],
   }).sort({ publishAt: 1 }).limit(max).select("_id").lean();
   const stale: any[] = await Post.find({ organization: org, status: "publishing", "publish.lockedAt": { $lt: new Date(now - ttl) }, ...only }).limit(max).select("_id").lean();
@@ -152,7 +158,7 @@ export async function runOrganization(org: Org, deps: SchedulerDeps = {}): Promi
     const lock = randomUUID();
     const claimed: any =
       (await Post.findOneAndUpdate(
-        { _id, organization: org, status: "scheduled", publishAt: { $lte: new Date(now) }, "approval.at": { $ne: null }, $or: [{ "publish.nextAttemptAt": null }, { "publish.nextAttemptAt": { $lte: new Date(now) } }] },
+        { _id, organization: org, status: "scheduled", publishMode: { $ne: "celular" }, publishAt: { $lte: new Date(now) }, "approval.at": { $ne: null }, $or: [{ "publish.nextAttemptAt": null }, { "publish.nextAttemptAt": { $lte: new Date(now) } }] },
         { $set: { status: "publishing", "publish.lockId": lock, "publish.lockedAt": new Date(now) } },
         { returnDocument: "after" }
       )) ||

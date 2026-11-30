@@ -2,12 +2,12 @@
 /* eslint-disable react-hooks/set-state-in-effect -- carrega o post ao abrir */
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, Circle, Copy, ExternalLink, MessageCircle, Pencil, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Circle, Copy, ExternalLink, MessageCircle, Pencil, Smartphone, Trash2, X } from "lucide-react";
 import PostComments from "@/components/instagram/PostComments";
 import { ghostBtn, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
 import PhonePreview from "./PhonePreview";
-import { type CheckItem, FORMATS, HISTORY_LABEL, type PostT, type Publishing, flowStatus, fmtAt, stateLine, statusOf } from "./flow";
+import { type CheckItem, FORMATS, HISTORY_LABEL, type PostT, type Publishing, flowStatus, fmtAt, mobileUrl, stateLine, statusOf } from "./flow";
 
 interface Flow { post: PostT; check: { ok: boolean; items: CheckItem[] } | null; publishing: Publishing; canApprove: boolean; toleranceMin: number }
 
@@ -90,6 +90,15 @@ export default function PostDetail({ postId, username, onClose, onEdit, onChange
                 <p className="text-sm text-gray-200 mt-2" data-testid="detail-when">{stateLine(post, d.publishing)}</p>
                 <p className="text-xs text-gray-500 mt-0.5">{FORMATS[post.format]?.label || post.format} · {post.project?.name}{post.approval?.at ? ` · aprovado por ${post.approval.byName} em ${fmtAt(post.approval.at)}` : ""}</p>
               </div>
+
+              {post.publishMode === "celular" && (
+                <div className="rounded-lg px-3 py-3 text-sm bg-fuchsia-500/10 text-fuchsia-100" data-testid="detail-celular">
+                  <p className="flex gap-2"><Smartphone size={16} className="shrink-0 mt-0.5" /> <span>Este Reel sai <strong>pelo celular</strong>: no horário ele fica pronto para você postar pelo app do Instagram e escolher o áudio em alta. Nada é publicado pela API.</span></p>
+                  {post.mobile?.matchNote && <p className="text-xs mt-1.5 opacity-80">{post.mobile.matchNote}</p>}
+                  {post.status === "posted" && post.mobile?.matchPending && <p className="text-xs mt-1.5 opacity-80">Na próxima sincronização o ContentHub procura este Reel no perfil para trazer as métricas.</p>}
+                  <a href={mobileUrl(post._id)} className={`${primaryBtn} inline-flex mt-3`} data-testid="detail-abrir-celular">Abrir página de postar pelo celular</a>
+                </div>
+              )}
 
               {(s === "failed" || s === "missed") && (
                 <div className={`rounded-lg px-3 py-3 text-sm ${s === "failed" ? "bg-red-500/10 text-red-200" : "bg-orange-500/10 text-orange-200"}`} role="alert" data-testid="detail-failure">

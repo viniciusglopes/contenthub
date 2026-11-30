@@ -8,6 +8,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import cloudCatalog from "./voices-catalog.json";
+import { PRESET_STYLE, styleOf, trackOf } from "./trilhas";
 type Cloud = "azure" | "google";
 const cloudOf = (provider: unknown, id: string) => (cloudCatalog.voices as { provider: string; id: string; locale: string; styles: string[] }[]).find((v) => v.provider === provider && v.id === id) || null;
 const isCloud = (p: unknown): p is Cloud => p === "azure" || p === "google";
@@ -130,14 +131,24 @@ export interface TemplateSettings {
   handle: string;
   cutSeconds: number;
   categories: { name: string; weight: number }[];
-  music: { on: boolean; volume: number };
+  /**
+   * Trilha. on=false = sem trilha. source: "estilo" (faixa da biblioteca sorteada pelo trabalho),
+   * "faixa" (uma faixa da biblioteca), "minha" (áudio enviado pela organização, MediaAsset "audio"),
+   * "sintetizada" (o pad antigo, gerado na hora). volume = nível nas pausas; duckDb = quantos dB
+   * abaixo da voz a trilha fica enquanto alguém fala (sobe de volta nas pausas).
+   */
+  music: { on: boolean; volume: number; source: MusicSource; style: string; track: string; asset: string; assetName: string; duckDb: number };
   targetSeconds: number;
   ctaText: string;
   structure: { kind: Structure; points: number };
   ai: { tone: string; rules: string; forbidden: string[] };
 }
 
-export const TEMPLATE_LIMITS = { rate: [-30, 30], pitch: [-20, 20], maxWords: [1, 6], capSize: [56, 130], hookSize: [70, 150], cut: [2, 6], weight: [1, 5], categories: 12, volume: [0, 0.8], target: [12, 60], points: [1, 6], cta: 60, brand: 40, tone: 200, rules: 800, forbidden: 30 } as const;
+export const MUSIC_SOURCES = ["estilo", "faixa", "minha", "sintetizada"] as const;
+export type MusicSource = (typeof MUSIC_SOURCES)[number];
+export const DUCK_DEFAULT = 18;
+
+export const TEMPLATE_LIMITS = { duck: [6, 30], rate: [-30, 30], pitch: [-20, 20], maxWords: [1, 6], capSize: [56, 130], hookSize: [70, 150], cut: [2, 6], weight: [1, 5], categories: 12, volume: [0, 0.8], target: [12, 60], points: [1, 6], cta: 60, brand: 40, tone: 200, rules: 800, forbidden: 30 } as const;
 
 const hex = (c: RGB) => `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 export const rgb = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
@@ -159,7 +170,7 @@ export function defaultSettings(preset: "impacto" | "sereno" = "impacto", kit?: 
     handle: "",
     cutSeconds: 3.4,
     categories: [],
-    music: { on: true, volume: p.pad_vol },
+    music: { on: true, volume: p.pad_vol, source: "estilo", style: PRESET_STYLE[preset], track: "", asset: "", assetName: "", duckDb: DUCK_DEFAULT },
     targetSeconds: 30,
     ctaText: "",
     structure: { kind: "gancho_pontos_cta", points: 3 },
@@ -191,7 +202,7 @@ const txt = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").tr
  * Confere um padrão (inteiro ou parcial, por cima de `base`) e devolve o padrão LIMPO.
  * Campo fora do limite, cor inválida, fonte ou voz desconhecida = TemplateInvalid com a lista.
  */
-export function validateSettings(raw: unknown, base: TemplateSettings = defaultSettings()): TemplateSettings {
+export function validateSettings(raw: unknown, base: TemplateSettings = defaultSettings(), stored = false): TemplateSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as any;
   const e: string[] = [];
   const L = TEMPLATE_LIMITS;
@@ -245,7 +256,7 @@ export function validateSettings(raw: unknown, base: TemplateSettings = defaultS
     handle: r.handle === undefined ? base.handle : txt(r.handle, L.brand),
     cutSeconds: clampNum(r.cutSeconds, L.cut, base.cutSeconds, e, "intervalo entre cortes", 0.1),
     categories,
-    music: { on: r.music?.on === undefined ? base.music.on : Boolean(r.music.on), volume: clampNum(r.music?.volume, L.volume, base.music.volume, e, "volume da trilha") },
+    music: validateMusic(r.music, base.music, e, stored),
     targetSeconds: clampNum(r.targetSeconds, L.target, base.targetSeconds, e, "duração alvo", 1),
     ctaText: r.ctaText === undefined ? base.ctaText : txt(r.ctaText, L.cta),
     structure: { kind, points: clampNum(r.structure?.points, L.points, base.structure.points, e, "quantidade de pontos", 1) },
@@ -256,6 +267,35 @@ export function validateSettings(raw: unknown, base: TemplateSettings = defaultS
   if (e.length) throw new TemplateInvalid(e);
   return out;
 }
+
+/** Trilha do padrão. Padrão GUARDADO antes da biblioteca (`stored`, music sem "source") continua com o pad sintetizado. */
+function validateMusic(raw: any, base: TemplateSettings["music"], e: string[], stored: boolean): TemplateSettings["music"] {
+  const L = TEMPLATE_LIMITS;
+  if (raw === undefined || raw === null || typeof raw !== "object") return base;
+  const legacy = stored && raw.source === undefined;
+  const b = { ...defaultSettings().music, ...base, ...(legacy ? { source: "sintetizada" as const } : {}) };
+  const source: MusicSource = raw.source === undefined ? b.source : (MUSIC_SOURCES as readonly string[]).includes(raw.source) ? raw.source : (e.push("origem da trilha desconhecida"), b.source);
+  const on = raw.on === undefined ? b.on : Boolean(raw.on);
+  const style = raw.style === undefined ? b.style : String(raw.style || "");
+  const track = raw.track === undefined ? b.track : String(raw.track || "");
+  const asset = raw.asset === undefined ? b.asset : String(raw.asset || "");
+  const assetName = raw.assetName === undefined ? b.assetName : txt(raw.assetName, 120).replace(/[<>{}\\]/g, "");
+  if (on && source === "estilo" && !styleOf(style)) e.push("estilo de trilha desconhecido");
+  if (on && source === "faixa" && !trackOf(track)) e.push("faixa da biblioteca desconhecida");
+  if (on && source === "minha" && !/^[0-9a-fA-F]{24}$/.test(asset)) e.push("envie a sua trilha (MP3 ou M4A) ou escolha outra opção");
+  return {
+    on, source,
+    style: styleOf(style) ? style : b.style && styleOf(b.style) ? b.style : "",
+    track: trackOf(track) ? track : "",
+    asset: /^[0-9a-fA-F]{24}$/.test(asset) ? asset : "",
+    assetName,
+    volume: clampNum(raw.volume, L.volume, b.volume, e, "volume da trilha"),
+    duckDb: clampNum(raw.duckDb, L.duck, b.duckDb ?? DUCK_DEFAULT, e, "redução sob a voz", 1),
+  };
+}
+
+/** Um padrão guardado no banco (ou nas entradas de um trabalho), limpo e com a trilha antiga preservada. */
+export const storedSettings = (raw: unknown): TemplateSettings => validateSettings(raw, defaultSettings(), true);
 
 const fmtPct = (n: number) => `${n >= 0 ? "+" : ""}${n}%`;
 const fmtHz = (n: number) => `${n >= 0 ? "+" : ""}${n}Hz`;

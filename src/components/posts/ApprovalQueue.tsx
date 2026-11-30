@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Film, ImageIcon } from "lucide-react";
+import { AlertTriangle, Film, ImageIcon, Smartphone } from "lucide-react";
 import { ghostBtn, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
-import { FORMATS, type PostT, type Publishing, flowStatus, statusOf, whenText } from "./flow";
+import { FORMATS, type PostT, type Publishing, flowStatus, mobileUrl, statusOf, whenText } from "./flow";
 
 function Thumb({ post }: { post: PostT }) {
   const m = post.media?.[0];
@@ -37,6 +37,7 @@ export default function ApprovalQueue({ posts, canApprove, publishing, onOpen, o
   if (posts === null) return <p className="text-sm text-gray-400 py-16 text-center">Carregando...</p>;
   const pending = posts.filter((p) => flowStatus(p.status) === "pending");
   const trouble = posts.filter((p) => ["failed", "missed"].includes(p.status));
+  const mobile = posts.filter((p) => p.status === "mobile");
 
   const row = (post: PostT, actions: React.ReactNode, extra?: React.ReactNode) => (
     <li key={post._id} className="border-b border-gray-800 last:border-b-0" data-testid="queue-row">
@@ -62,6 +63,23 @@ export default function ApprovalQueue({ posts, canApprove, publishing, onOpen, o
     <div className="flex-1 overflow-auto" data-testid="approval-queue">
       <div className="max-w-3xl mx-auto p-3 md:p-6 space-y-5">
         {publishing && !publishing.on && <p className="text-xs text-gray-300 bg-gray-800 rounded-lg px-3 py-2.5" role="status">{publishing.message}</p>}
+        {mobile.length > 0 && (
+          <section data-testid="fila-celular">
+            <h3 className="text-sm font-bold text-white mb-1 flex items-center gap-1.5"><Smartphone size={15} className="text-fuchsia-300" /> Para postar pelo celular <span className="text-[11px] font-bold bg-fuchsia-500/25 text-fuchsia-200 rounded-full min-w-5 h-5 px-1.5 inline-flex items-center justify-center">{mobile.length}</span></h3>
+            <p className="text-xs text-gray-400 mb-2">O horário chegou. Abra no celular, compartilhe o vídeo com o Instagram, escolha o áudio em alta e depois marque como publicado.</p>
+            <ul className="bg-gray-900 rounded-xl overflow-hidden">
+              {mobile.map((post) =>
+                row(
+                  post,
+                  <>
+                    <a href={mobileUrl(post._id)} className={`${primaryBtn} !py-2 !px-3`} data-testid="queue-celular">Postar</a>
+                  </>
+                )
+              )}
+            </ul>
+          </section>
+        )}
+
         <section>
           <h3 className="text-sm font-bold text-white mb-2">Aguardando aprovação <span className="text-gray-500 font-normal">({pending.length})</span></h3>
           {pending.length === 0 ? (

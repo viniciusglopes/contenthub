@@ -81,3 +81,17 @@ export function writeLocal(key: string, value: string): void {
     /* navegação privada */
   }
 }
+
+/**
+ * Tipo da conta do Instagram (account_type da API com login do Instagram). No login unificado
+ * (graph.facebook.com) a Meta não devolve esse campo: aparece "não informado".
+ * Conta de CRIADOR vê os áudios em alta no app; conta COMERCIAL (empresa) costuma ver só a
+ * biblioteca de músicas liberada para empresas.
+ */
+export function accountTypeInfo(t: string | null | undefined): { label: string; tone: "ok" | "warn" | "muted"; hint: string } {
+  const v = String(t || "").toUpperCase();
+  if (v === "MEDIA_CREATOR" || v === "CREATOR") return { label: "Criador de conteúdo", tone: "ok", hint: "Conta de criador tem acesso às músicas em alta no app: boa para postar pelo celular." };
+  if (v === "BUSINESS") return { label: "Empresa (comercial)", tone: "warn", hint: "Conta comercial costuma ver só a biblioteca de músicas liberada para empresas, sem os áudios em alta. Para usar áudio em alta, troque para Criador de conteúdo no app (Configurações › Tipo de conta)." };
+  if (v === "PERSONAL") return { label: "Pessoal", tone: "warn", hint: "Conta pessoal não funciona com a API. Troque para Criador de conteúdo no app." };
+  return { label: "Tipo não informado", tone: "muted", hint: "A Meta não informa o tipo nesta conexão (login unificado). No app: Configurações › Tipo de conta e ferramentas. Conta de criador tem acesso às músicas em alta." };
+}

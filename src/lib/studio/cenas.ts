@@ -24,8 +24,9 @@ import { type Prompt, type ReelScript, type Scene, LIMITS, ScriptInvalid, finalC
 import { type Sector, sectorOf } from "./sectors";
 import { cloudForJob, recordCloudChars } from "./tts-cloud";
 import { PROVIDERS, cloudVoiceOf, edgeFallback, voiceLabel } from "./vozes";
-import { LANG_LABEL, STRUCTURES, type TemplateSettings, TemplateInvalid, VOICES, buildLook, defaultSettings, etaSeconds, langOf, licenseOf, normCategory, sceneCount, validateSettings, voiceOf } from "./cenas-spec";
+import { LANG_LABEL, STRUCTURES, type TemplateSettings, TemplateInvalid, VOICES, buildLook, storedSettings, defaultSettings, etaSeconds, langOf, licenseOf, normCategory, sceneCount, validateSettings, voiceOf } from "./cenas-spec";
 import { estimateFor, scriptError } from "./studio";
+import { planMusic } from "./trilhas-server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Org = Types.ObjectId;
@@ -245,7 +246,7 @@ export async function importPexels(org: Org, id: unknown, b: Record<string, unkn
 
 // ======================================================================== PADRÕES DE VÍDEO
 export function publicTemplate(t: any) {
-  return { _id: String(t._id), project: String(t.project), name: t.name, settings: t.settings, isDefault: Boolean(t.isDefault), fromJob: t.fromJob ? String(t.fromJob) : null, updatedAt: t.updatedAt };
+  return { _id: String(t._id), project: String(t.project), name: t.name, settings: (() => { try { return storedSettings(t.settings); } catch { return t.settings; } })(), isDefault: Boolean(t.isDefault), fromJob: t.fromJob ? String(t.fromJob) : null, updatedAt: t.updatedAt };
 }
 export async function listTemplates(org: Org, project: Types.ObjectId) {
   await assertProject(org, project);
@@ -271,7 +272,7 @@ export async function createTemplate(org: Org, project: Types.ObjectId, b: Recor
     // "salvar como padrão": as configurações de um vídeo já feito (do mesmo projeto e da mesma organização)
     const j: any = await StudioJob.findOne({ organization: org, _id: toObjectId(String(b.fromJob)) ?? null, kind: "reel_cenas" }).lean();
     if (!j || String(j.project) !== String(project)) throw notFound("Vídeo");
-    settings = (() => { try { return validateSettings(j.input?.settings || {}, defaultSettings()); } catch (e) { return templateError(e); } })();
+    settings = (() => { try { return storedSettings(j.input?.settings || {}); } catch (e) { return templateError(e); } })();
     fromJob = j._id;
   } else {
     const base = await baseFor(org, project);
@@ -294,7 +295,7 @@ export async function updateTemplate(org: Org, id: Types.ObjectId, b: Record<str
     t.name = name;
   }
   if (b.settings !== undefined) {
-    try { t.settings = validateSettings(b.settings, validateSettings(t.settings, defaultSettings())); } catch (e) { templateError(e); }
+    try { t.settings = validateSettings(b.settings, storedSettings(t.settings)); } catch (e) { templateError(e); }
     t.markModified("settings");
   }
   if (b.isDefault === true) {
@@ -329,7 +330,7 @@ export async function setTemplateVoice(org: Org, project: Types.ObjectId, b: Rec
   if (b.template && !t) throw notFound("Padrão");
   if (!t) t = await VideoTemplate.findOne({ organization: org, project }).sort({ createdAt: 1 });
   if (!t) return { template: await createTemplate(org, project, { name: "Padrão do canal", settings: { voice }, isDefault: true }, userId), created: true };
-  try { t.settings = validateSettings({ voice }, validateSettings(t.settings, defaultSettings())); } catch (e) { templateError(e); }
+  try { t.settings = validateSettings({ voice }, storedSettings(t.settings)); } catch (e) { templateError(e); }
   t.markModified("settings");
   await t.save();
   return { template: publicTemplate(t), created: false };
@@ -341,7 +342,7 @@ export async function resolveSettings(org: Org, project: Types.ObjectId, templat
     t = await VideoTemplate.findOne({ organization: org, _id: toObjectId(String(templateId)) ?? null, project }).lean();
     if (!t) throw notFound("Padrão");
   } else t = await VideoTemplate.findOne({ organization: org, project, isDefault: true }).lean();
-  const base = t ? validateSettings(t.settings, defaultSettings()) : await baseFor(org, project);
+  const base = t ? storedSettings(t.settings) : await baseFor(org, project);
   try {
     return { settings: validateSettings(overrides || {}, base), template: t ? { _id: String(t._id), name: t.name } : null };
   } catch (e) {
@@ -563,7 +564,9 @@ export async function planCenas(org: Org, project: Types.ObjectId, b: Record<str
   const seconds = predictSeconds(script, settings);
   const ahead: any[] = await StudioJob.find({ kind: "reel_cenas", status: { $in: ["queued", "running"] } }).setOptions({ crossOrg: true }).select("input.seconds").lean();
   const eta = etaSeconds(seconds, ahead.reduce((t, j) => t + etaSeconds(j.input?.seconds || 30), 0));
-  return { input: { script, settings, template: template?._id || null, templateName: template?.name || null, seconds }, seconds, eta, scenesAvailable: scenes.length, blockers: kitBlockers(kit), templateName: template?.name || null };
+  const publishMode = b.publishMode === "celular" ? "celular" : "api";
+  await planMusic(org, settings, "plano", publishMode === "celular"); // trilha sumida falha aqui, antes da fila
+  return { input: { script, settings, template: template?._id || null, templateName: template?.name || null, seconds, publishMode }, seconds, eta, scenesAvailable: scenes.length, blockers: kitBlockers(kit), templateName: template?.name || null };
 }
 
 /** Roda o motor (processo filho). Erro de voz = falha clara e definitiva; o resto pode tentar de novo. */
@@ -593,14 +596,19 @@ export const ttsFake = (): boolean | "falha" | "nuvem_falha" => { const v = proc
  * O trabalho "reel_cenas" (chamado por jobs.ts com a trava já pega). Devolve o MP4 pronto e o que
  * vai no rascunho. `mark` atualiza o andamento e lança se o trabalho deixou de ser nosso.
  */
-export async function runCenasJob(job: any, dir: string, st: any, mark: (p: number, step: string) => Promise<void>): Promise<{ out: string; seconds: number; post: { title: string; caption: string; hashtags: string[]; content: string; notes: string; blockers: string[] } }> {
+export async function runCenasJob(job: any, dir: string, st: any, mark: (p: number, step: string) => Promise<void>): Promise<{ out: string; voiceOut: string | null; seconds: number; music: Record<string, unknown> | null; post: { title: string; caption: string; hashtags: string[]; content: string; notes: string; blockers: string[]; publishMode: "api" | "celular" } }> {
   const org: Org = job.organization;
   const { kit } = await loadKit(org, job.project);
   const sector = sectorOf(kit.sector);
-  const settings = validateSettings(job.input.settings || {}, defaultSettings());
+  const settings = storedSettings(job.input.settings || {});
   const script = validateCenasScript(job.input.script, sector, settings);
   const cards = scriptToCards(script, settings);
   const look = buildLook(settings, { name: kit.name, handle: kit.handle });
+  // modo "postar pelo celular": o vídeo sai só com a voz (a música entra no app do Instagram)
+  const publishMode: "api" | "celular" = job.input.publishMode === "celular" ? "celular" : "api";
+  const music = await planMusic(org, settings, String(job._id), publishMode === "celular");
+  look.music = music.pad;
+  if (!music.pad) look.pad_vol = 0;
   const ctl = new AbortController();
   let lost: unknown = null;
   const tick = (p: number, step: string) => { void mark(p, step).catch((e) => { lost = e; ctl.abort(); }); };
@@ -643,7 +651,9 @@ export async function runCenasJob(job: any, dir: string, st: any, mark: (p: numb
   // 3) montagem (motor de cenas)
   await mark(20, "Montando o vídeo");
   const outFile = path.join(dir, "reel.mp4");
-  const r = await guard(() => runCenasEngine({ op: "render", look, cards, falas: st.falas.map((f: any) => ({ mp3: path.join(dir, f.file), words: f.words })), clips, corte: settings.cutSeconds, saida: outFile, quadros: null }, {
+  // com trilha, sai também a versão só com a voz (cópia do vídeo, sem codificar de novo) para o modo celular
+  const voiceOut = music.trilha || music.pad ? path.join(dir, "reel-voz.mp4") : null;
+  const r = await guard(() => runCenasEngine({ op: "render", look, cards, falas: st.falas.map((f: any) => ({ mp3: path.join(dir, f.file), words: f.words })), clips, corte: settings.cutSeconds, saida: outFile, quadros: null, ...(music.trilha ? { trilha: music.trilha } : {}), ...(voiceOut ? { saida_voz: voiceOut } : {}) }, {
     timeoutMs: 25 * 60_000, signal: ctl.signal, onProgress: (d, t) => tick(20 + (75 * d) / t, `Montando: ${Math.round((100 * d) / t)}%`),
   }));
   if (lost) throw lost;
@@ -654,11 +664,12 @@ export async function runCenasJob(job: any, dir: string, st: any, mark: (p: numb
   const voiceText = cv ? `${voiceLabel(cv)}, ${PROVIDERS[cv.provider].label}` : voiceOf(vz.voice)?.label || vz.voice;
   const narration = vz.provedor === "azure" ? "Narração: Azure Speech (Microsoft)." : vz.provedor === "google" ? "Narração: Google Cloud Text-to-Speech." : `Narração: voz neural gratuita da Microsoft (edge-tts)${vz.aviso ? `, porque ${vz.aviso}` : ""}.`;
   return {
-    out: outFile, seconds: r.dur,
+    out: outFile, voiceOut, seconds: r.dur, music: music.track ? { track: music.track.id, ...(r.trilha_medida || {}) } : r.trilha_medida || null,
     post: {
+      publishMode,
       title: script.cenas[0].titulo, caption: finalCaption(script, kitText(kit), sector), hashtags: script.hashtags,
       content: script.cenas.map((c, i) => `Cena ${i + 1}: ${plain(c.titulo)}\n${c.narracao}`).join("\n\n"),
-      notes: [`Gerado no Estúdio (Reel com cenas${job.input.templateName ? `, padrão "${job.input.templateName}"` : ""}, ${r.dur} s, voz ${voiceText}, ${r.cenas} cortes).`, `${narration} Trilha sintetizada, sem direito autoral.`, `Cenas usadas: ${credits.join("; ")}.`].join("\n"),
+      notes: [`Gerado no Estúdio (Reel com cenas${job.input.templateName ? `, padrão "${job.input.templateName}"` : ""}, ${r.dur} s, voz ${voiceText}, ${r.cenas} cortes).`, `${narration} ${music.label}`, `Cenas usadas: ${credits.join("; ")}.`].join("\n"),
       blockers: kitBlockers(kit),
     },
   };

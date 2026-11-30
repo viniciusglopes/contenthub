@@ -198,10 +198,15 @@ const CASES: Record<string, Case> = {
     attack: (t) => [{ path: "/api/posts/x/workflow", params: { id: String(t.post._id) } }],
     own: (t) => ({ path: "/api/posts/x/workflow", params: { id: String(t.post._id) } }),
   },
+  "GET /api/posts/[id]/celular": {
+    access: "org",
+    attack: (t) => [{ path: "/api/posts/x/celular", params: { id: String(t.post._id) } }],
+    own: (t) => ({ path: "/api/posts/x/celular", params: { id: String(t.post._id) } }),
+  },
   "POST /api/posts/[id]/workflow": {
     access: "org",
     // aprovar, pedir aprovação, devolver, tentar de novo ou marcar como publicado o post do outro
-    attack: (t) => ["approve", "request", "adjust", "draft", "retry", "mark_posted"].map((action) => ({ method: "POST", path: "/api/posts/x/workflow", params: { id: String(t.post._id) }, body: { action, organization: String(t.org._id) } })),
+    attack: (t) => ["approve", "request", "adjust", "draft", "retry", "mark_posted", "mobile_posted"].map((action) => ({ method: "POST", path: "/api/posts/x/workflow", params: { id: String(t.post._id) }, body: { action, organization: String(t.org._id) } })),
     own: (t) => ({ method: "POST", path: "/api/posts/x/workflow", params: { id: String(t.post._id) }, body: { action: "request" } }),
   },
 
@@ -498,6 +503,13 @@ const CASES: Record<string, Case> = {
   },
   // ---- Vozes (Azure, Google): catálogo e prévias iguais para todos; chave, cota e "usar" só da própria conta
   // (a síntese com chave de outra conta e com chave da casa não liberada está provada em tests/vozes.test.ts)
+  // biblioteca de trilhas: arquivo da plataforma, igual para todos (o id precisa estar no catálogo)
+  "GET /api/estudio/trilhas": { access: "org", attack: (t) => [{ path: `/api/estudio/trilhas?organization=${t.org._id}`, expect: 200 }], own: () => ({ path: "/api/estudio/trilhas" }) },
+  "GET /api/estudio/trilhas/[id]": {
+    access: "org",
+    attack: () => [{ path: "/api/estudio/trilhas/x", params: { id: "../../package" } }, { path: "/api/estudio/trilhas/x?previa=1", params: { id: "calma-99" } }],
+    own: () => ({ path: "/api/estudio/trilhas/x?previa=1", params: { id: "calma-01" } }),
+  },
   "GET /api/estudio/vozes": { access: "org", attack: (t) => [{ path: `/api/estudio/vozes?organization=${t.org._id}`, expect: 200 }], own: () => ({ path: "/api/estudio/vozes" }) },
   "GET /api/estudio/vozes/previa/[slug]": {
     access: "org",

@@ -7,6 +7,7 @@ import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { fmtWhen, send } from "@/components/http";
 import { type TemplateSettings, VOICES, defaultSettings, sceneCount, voiceOf } from "@/lib/studio/cenas-spec";
 import { PROVIDERS, cloudVoiceOf } from "@/lib/studio/vozes";
+import { styleOf, trackOf } from "@/lib/studio/trilhas";
 import { LIMITS, type ReelScript, type Scene } from "@/lib/studio/script";
 import { JOB_ACTIVE, type JobT } from "./ReelTab";
 import { Card, Count, Field, Notice, linkBtn } from "./shared";
@@ -16,6 +17,16 @@ interface Sim { seconds: number; etaSeconds: number; eta: string; scenesAvailabl
 type Over = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const JOB_LABEL: Record<string, string> = { queued: "Na fila", running: "Gerando", waiting: "Aguardando", done: "Pronto", failed: "Não deu certo", canceled: "Cancelado" };
+/** "trilha: Motivacional (estilo)", "trilha: Manhã de vidro", "sem trilha"... */
+export function musicText(m: TemplateSettings["music"], celular = false): string {
+  if (celular) return "só voz (música no app)";
+  if (!m.on) return "sem trilha";
+  if (m.source === "estilo") return `trilha ${styleOf(m.style)?.label.toLowerCase() || m.style}`;
+  if (m.source === "faixa") return `trilha “${trackOf(m.track)?.title || m.track}”`;
+  if (m.source === "minha") return `trilha própria${m.assetName ? ` (${m.assetName})` : ""}`;
+  return "pad suave";
+}
+
 const blank = (n: number, cta: string): ReelScript => ({ cenas: Array.from({ length: n }, (_, i): Scene => ({ tipo: i === 0 ? "capa" : i === n - 1 ? "cta" : "conteudo", titulo: "", narracao: "", ...(i === n - 1 && cta ? { acao: cta } : {}) })), legenda: "", hashtags: [] });
 
 // REEL COM CENAS: o vídeo segue um PADRÃO salvo (voz, cores, legenda, cortes, cenas, trilha) e o
@@ -38,6 +49,7 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
   const [started, setStarted] = useState<Sim | null>(null);
   const [saveAs, setSaveAs] = useState<{ job: string; name: string } | null>(null);
   const [savedTpl, setSavedTpl] = useState("");
+  const [publishMode, setPublishMode] = useState<"api" | "celular">("api");
 
   const load = useCallback(async () => {
     const [t, c] = await Promise.all([send<TemplateT[]>("GET", `/api/estudio/padroes?project=${project}`), send<{ categories: { name: string; count: number }[] }>("GET", "/api/estudio/cenas")]);
@@ -74,7 +86,7 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
     if (Object.keys(r.data!.overrides || {}).length) setOver((o) => ({ ...o, ...r.data!.overrides }));
     setAiNote({ text: r.data!.message, applied: r.data!.applied || [] });
   }
-  const payload = (extra: Over = {}) => ({ project, kind: "reel_cenas", template: tid || null, settings: over, script: { ...script!, hashtags: hashText.split(/[\s,]+/).filter(Boolean) }, ...extra });
+  const payload = (extra: Over = {}) => ({ project, kind: "reel_cenas", template: tid || null, settings: over, script: { ...script!, hashtags: hashText.split(/[\s,]+/).filter(Boolean) }, publishMode, ...extra });
   async function simulate() {
     setBusy("sim"); setError("");
     const r = await send<Sim>("POST", "/api/estudio/trabalhos", payload({ simular: true }));
@@ -122,7 +134,7 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
               <span className="px-2 py-1 rounded-full bg-gray-800">Voz {eff.voice.provider ? `${cloudVoiceOf(eff.voice.provider, eff.voice.name)?.name || eff.voice.name} (${PROVIDERS[eff.voice.provider].label})` : voiceOf(eff.voice.name)?.label.split(" (")[0] || eff.voice.name} {eff.voice.rate ? `${eff.voice.rate > 0 ? "+" : ""}${eff.voice.rate}%` : ""}</span>
               <span className="px-2 py-1 rounded-full bg-gray-800">{n} cenas · ~{eff.targetSeconds} s</span>
               <span className="px-2 py-1 rounded-full bg-gray-800">corte a cada {eff.cutSeconds.toLocaleString("pt-BR")} s</span>
-              <span className="px-2 py-1 rounded-full bg-gray-800">{eff.music.on ? "com trilha" : "sem trilha"}</span>
+              <span className="px-2 py-1 rounded-full bg-gray-800" data-testid="cenas-trilha">{musicText(eff.music, publishMode === "celular")}</span>
               <span className="px-2 py-1 rounded-full bg-gray-800 flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full" style={{ background: eff.colors.highlight }} />destaque</span>
               {overCount > 0 && <button type="button" className="px-2 py-1 rounded-full bg-amber-500/15 text-amber-200" onClick={() => { setOver({}); setSim(null); }} title="Voltar a seguir só o padrão">{overCount} ajuste{overCount > 1 ? "s" : ""} neste vídeo · desfazer</button>}
             </div>
@@ -182,8 +194,19 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
           <div className="grid gap-3 md:grid-cols-[1fr_200px_160px]">
             <Field label="Voz"><select className={fieldCls()} value={eff.voice.provider ? "" : eff.voice.name} onChange={(e) => setO(e.target.value ? { voice: { ...(over.voice || {}), name: e.target.value, provider: undefined, style: undefined } } : { voice: Object.fromEntries(Object.entries(over.voice || {}).filter(([k]) => k === "rate" || k === "pitch")) })} data-testid="cenas-voz">{eff.voice.provider && <option value="">{cloudVoiceOf(eff.voice.provider, eff.voice.name)?.name || eff.voice.name} ({PROVIDERS[eff.voice.provider].label}, do padrão)</option>}{VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}</select></Field>
             <Field label={`Velocidade ${eff.voice.rate > 0 ? "+" : ""}${eff.voice.rate}%`}><input type="range" min={-20} max={20} step={1} value={eff.voice.rate} onChange={(e) => setO({ voice: { ...(over.voice || {}), rate: Number(e.target.value) } })} className="w-full mt-2" /></Field>
-            <label className="flex items-center gap-2 text-sm text-gray-200 md:pt-5"><input type="checkbox" checked={eff.music.on} onChange={(e) => setO({ music: { ...(over.music || {}), on: e.target.checked } })} />Trilha suave</label>
+            <label className="flex items-center gap-2 text-sm text-gray-200 md:pt-5" title={musicText(base.music)}><input type="checkbox" disabled={publishMode === "celular"} checked={publishMode !== "celular" && eff.music.on} onChange={(e) => setO({ music: { ...(over.music || {}), on: e.target.checked } })} />Trilha do padrão</label>
           </div>
+          <fieldset className="mt-3 border border-gray-800 rounded-lg p-3" data-testid="cenas-modo">
+            <legend className="text-xs text-gray-400 px-1">Como o Reel vai sair</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(["api", "celular"] as const).map((m) => (
+                <label key={m} className={`flex items-start gap-2 rounded-lg border px-3 py-2 cursor-pointer text-sm ${publishMode === m ? "border-brand-500 bg-brand-500/10 text-gray-100" : "border-gray-700 text-gray-300"}`}>
+                  <input type="radio" name="cenas-modo" className="mt-1" checked={publishMode === m} onChange={() => { setPublishMode(m); setSim(null); }} data-testid={`cenas-modo-${m}`} />
+                  <span>{m === "api" ? "Automático (API)" : "Pelo celular (escolher áudio em alta no app)"}<span className="block text-xs text-gray-400">{m === "api" ? `publica sozinho no horário, com ${musicText(eff.music)}` : "o vídeo sai só com a voz; no horário fica pronto para postar pelo app"}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="mt-3">
             <span className="text-xs text-gray-400">Cenas (categorias da biblioteca; nenhuma marcada = todas)</span>
             <div className="flex flex-wrap gap-1.5 mt-1.5" data-testid="cenas-categorias">
@@ -198,7 +221,7 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
             <div className="mt-3" data-testid="cenas-estimativa">
               <Notice tone="info" onClose={() => setSim(null)}>
                 <p className="font-semibold flex items-center gap-1.5"><Clock size={14} />Duração prevista: {sim.seconds.toLocaleString("pt-BR")} s · fica pronto em {sim.eta} · custo zero</p>
-                <p className="text-xs mt-1">{sim.scenesAvailable} cenas disponíveis nas categorias escolhidas. Voz neural gratuita da Microsoft; trilha sintetizada, sem direito autoral.</p>
+                <p className="text-xs mt-1">{sim.scenesAvailable} cenas disponíveis nas categorias escolhidas. Voz conforme o padrão; {musicText(eff.music, publishMode === "celular")}{publishMode !== "celular" && eff.music.on && eff.music.source !== "minha" ? ", sem direito autoral de terceiros" : ""}.</p>
                 {sim.blockers.length > 0 && <p className="text-xs mt-1">O rascunho não poderá ser aprovado: {sim.blockers.join(" ")}</p>}
               </Notice>
             </div>

@@ -22,6 +22,15 @@ O andamento sai na saída de erro, uma linha por vez: "PROGRESSO <feito> <total>
               ContentHub a partir do Padrão de vídeo e do kit de marca (src/lib/studio/cenas.ts).
       cards = [{"voice", "blocks": [{"style", "text"}], "mode": "card" | "karaoke"}]; *palavra* = destaque.
       clips = cenas da biblioteca, já sorteadas e na ordem de uso (cicla quando acabam).
+      "trilha": {"path", "volume", "duck_db", "loop": [ini, fim] | null, "normalizar": bool} (opcional)
+              faixa da biblioteca (estudio/trilhas, já a -16 LUFS) ou enviada pelo cliente (normalizar=true).
+              Toca do começo; se o vídeo for mais longo, repete o trecho "loop" (ou a faixa inteira) com
+              emenda cruzada; termina com fade. DUCKING: a energia da voz decide (janelas de 10 ms):
+              enquanto há fala a trilha fica "duck_db" dB abaixo da voz (ou no "volume", o que for menor);
+              nas pausas sobe para "volume". Ataque 80 ms, soltura 350 ms. Com "trilha" o pad do look
+              não toca. Saída ganha "trilha_medida" (nível medido sob a fala e nas pausas, em dB).
+      "saida_voz": "/arq.mp4" (opcional) = o MESMO vídeo só com a voz (sem trilha), por cópia do vídeo
+              (não codifica de novo): é o arquivo do modo "postar pelo celular".
 
 Portado de /root/viral_canais/_build/render2.py (aprovado em 18/10/2026). Não abre rede no render e não
 lê nada fora dos caminhos recebidos.
@@ -544,6 +553,119 @@ def plan_segments(cards_t, words_all, seg_target):
     return segs
 
 
+SR = 44100
+
+
+def _decode(path, af=None):
+    cmd = ['ffmpeg', '-v', 'error', '-i', path]
+    if af:
+        cmd += ['-af', af]
+    cmd += ['-f', 'f32le', '-ac', '2', '-ar', str(SR), '-']
+    raw = subprocess.run(cmd, check=True, capture_output=True).stdout
+    return np.frombuffer(raw, dtype='<f4').reshape(-1, 2).astype(np.float32)
+
+
+def _write_wav(path, x):
+    import wave
+    y = np.clip(x, -1, 1)
+    with wave.open(path, 'wb') as wf:
+        wf.setnchannels(2)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes((y * 32767).astype('<i2').tobytes())
+
+
+def fit_music(m, n, loop=None, xf=0.04):
+    """Trilha com exatamente n amostras: corta, ou repete o trecho de loop com emenda cruzada curta."""
+    if len(m) == 0:
+        return np.zeros((n, 2), np.float32)
+    if len(m) >= n:
+        out = m[:n].copy()
+    else:
+        a, b = (int(loop[0] * SR), int(loop[1] * SR)) if loop else (0, len(m))
+        a, b = max(0, min(a, len(m) - 1)), max(1, min(b, len(m)))
+        if b - a < SR:
+            a, b = 0, len(m)
+        body = m[a:b]
+        k = min(int(xf * SR) if loop else int(1.0 * SR), len(body) // 4)
+        ramp = np.linspace(0, 1, k, dtype=np.float32)[:, None] if k > 0 else None
+        out = m[:b].copy()
+        while len(out) < n:
+            nxt = body.copy()
+            if k > 0:
+                # emenda: o fim de out cruza com o começo do trecho
+                out[-k:] = out[-k:] * (1 - ramp) + nxt[:k] * ramp
+                nxt = nxt[k:]
+            out = np.concatenate([out, nxt])
+        out = out[:n]
+    fo = min(int(1.8 * SR), n // 3)
+    if fo > 0:
+        out[-fo:] *= np.linspace(1, 0, fo, dtype=np.float32)[:, None]
+    fi = min(int(0.05 * SR), n // 3)
+    if fi > 0:
+        out[:fi] *= np.linspace(0, 1, fi, dtype=np.float32)[:, None]
+    return out
+
+
+def duck_gain(voice, volume, duck_db, hop=0.01, attack=0.08, release=0.35, hold=0.2, thresh_db=-42.0):
+    """Ganho da trilha amostra a amostra pela energia da voz (sidechain): fala = baixo, pausa = volume."""
+    n = len(voice)
+    h = int(hop * SR)
+    nf = max(1, int(math.ceil(n / h)))
+    mono = np.abs(voice).mean(axis=1)
+    pad = np.zeros(nf * h, np.float32)
+    pad[:n] = mono
+    rms = np.sqrt((pad.reshape(nf, h) ** 2).mean(axis=1) + 1e-12)
+    speech = 20 * np.log10(rms) > thresh_db
+    # segura a fala um pouco depois do fim (respiros curtos entre palavras não sobem a trilha)
+    hk = int(hold / hop)
+    held = speech.copy()
+    last = -10 ** 9
+    for i in range(nf):
+        if speech[i]:
+            last = i
+        elif i - last <= hk:
+            held[i] = True
+    under = min(volume, 10 ** (-duck_db / 20))
+    target = np.where(held, under, volume).astype(np.float64)
+    g = np.empty(nf)
+    ca, cr = math.exp(-hop / attack), math.exp(-hop / release)
+    cur = target[0]
+    for i in range(nf):
+        c = ca if target[i] < cur else cr
+        cur = c * cur + (1 - c) * target[i]
+        g[i] = cur
+    gs = np.interp(np.arange(n) / h, np.arange(nf), g).astype(np.float32)
+    return gs, held, under
+
+
+def mix_trilha(voice_wav, trilha, total, tmp):
+    voice = _decode(voice_wav)
+    n = len(voice)
+    af = 'loudnorm=I=-16:TP=-1.5:LRA=11' if trilha.get('normalizar') else None
+    m = _decode(trilha['path'], af)
+    loop = trilha.get('loop')
+    m = fit_music(m, n, loop)
+    vol = float(trilha.get('volume', 0.3))
+    duck = float(trilha.get('duck_db', 18))
+    g, held, under = duck_gain(voice, vol, duck)
+    music = m * g[:, None]
+    mix = voice + music
+    out = f'{tmp}/mix_trilha.wav'
+    _write_wav(out, mix)
+    # medido: nível da trilha (já com o ganho) sob a fala e nas pausas, relativo à faixa original
+    h = int(0.01 * SR)
+    nf = len(held)
+    gf = g[:nf * h:h][:nf] if len(g) >= h else g
+    fala = gf[held[:len(gf)]]
+    pausa = gf[~held[:len(gf)]]
+    db = lambda v, q: round(float(20 * np.log10(max(1e-6, float(np.percentile(v, q))))), 1) if len(v) else None
+    # sob a fala: mediana; nas pausas: o nível alcançado (percentil 90; as pausas curtas são quase só rampa)
+    return out, {'sob_fala_db': db(fala, 50), 'pausas_db': db(pausa, 90), 'alvo_sob_fala_db': round(20 * math.log10(under), 1),
+                 'alvo_pausas_db': round(20 * math.log10(max(vol, 1e-6)), 1), 'fala_pct': round(100 * float(held.mean()), 1),
+                 'pico_mix': round(float(np.abs(mix).max()), 3)}
+
+
 def op_render(p):
     theme = p['look']
     cards = p['cards']
@@ -557,12 +679,12 @@ def op_render(p):
         raise ValueError('uma fala por cartão')
     tmp = tempfile.mkdtemp(prefix='cenas_', dir=os.path.dirname(out))
     try:
-        return _render(theme, cards, falas, clips, seg_target, out, p.get('quadros'), tmp)
+        return _render(theme, cards, falas, clips, seg_target, out, p.get('quadros'), tmp, p.get('trilha'), p.get('saida_voz'))
     finally:
         subprocess.run(['rm', '-rf', tmp])
 
 
-def _render(theme, cards, falas, clips, seg_target, out, quadros, tmp):
+def _render(theme, cards, falas, clips, seg_target, out, quadros, tmp, trilha=None, saida_voz=None):
     ncards = len(cards)
     cards_t, wavs, words_all, card_imgs, modes = [], [], [], [], []
     t0 = 0.0
@@ -599,8 +721,20 @@ def _render(theme, cards, falas, clips, seg_target, out, quadros, tmp):
         fh.write(''.join(f"file '{w}'\n" for w in wavs))
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst, '-c', 'pcm_s16le', voice_cat], check=True)
     audio = f'{tmp}/mix.m4a'
+    voice_only = f'{tmp}/voz.m4a'
+    voice_norm = f'{tmp}/voz_norm.wav'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', voice_cat, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100',
+                    '-ar', '44100', '-ac', '2', voice_norm], check=True)
+    if saida_voz or trilha:
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', voice_norm, '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', voice_only], check=True)
+    medida = None
     pad_vol = float(theme.get('pad_vol', 0.35))
-    if theme.get('music', True) and pad_vol > 0:
+    if trilha:
+        mixed, medida = mix_trilha(voice_norm, trilha, total, tmp)
+        # limitador só por segurança (pico acima de -1 dBFS); a voz segue a -16 LUFS
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', mixed, '-af', 'alimiter=limit=0.89:level=false:attack=5:release=60',
+                        '-c:a', 'aac', '-b:a', '160k', '-ar', '44100', audio], check=True)
+    elif theme.get('music', True) and pad_vol > 0:
         chord = theme.get('pad', [110, 164.81, 220, 277.18])
         expr = '+'.join(f'0.03*sin(2*PI*{fr}*t)*(0.7+0.3*sin(2*PI*{0.07+0.03*k}*t))' for k, fr in enumerate(chord))
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', voice_cat,
@@ -737,6 +871,9 @@ def _render(theme, cards, falas, clips, seg_target, out, quadros, tmp):
         raise RuntimeError('o codificador de vídeo falhou')
     progresso(nframes, nframes)
 
+    if saida_voz:
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out, '-i', voice_only, '-map', '0:v', '-map', '1:a', '-c', 'copy',
+                        '-movflags', '+faststart', '-shortest', saida_voz], check=True)
     shots = []
     if quadros:
         os.makedirs(quadros, exist_ok=True)
@@ -746,7 +883,7 @@ def _render(theme, cards, falas, clips, seg_target, out, quadros, tmp):
             subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', f'{pt:.2f}', '-i', out, '-frames:v', '1', '-vf', 'scale=540:960', f], check=True)
             shots.append(f)
     return {'saida': out, 'dur': round(total, 2), 'cenas': len(segs), 'frames': n, 'clipes': [c['path'] for c in seg_clips], 'quadros': shots,
-            'cortes': [round(a, 2) for _, a, _ in segs]}
+            'cortes': [round(a, 2) for _, a, _ in segs], 'trilha_medida': medida, 'saida_voz': saida_voz}
 
 
 def main():

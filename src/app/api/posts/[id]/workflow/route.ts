@@ -22,7 +22,7 @@ export const GET = route("org", async ({ org, params, id, session }) => {
   });
 });
 
-// { action: "request" | "approve" | "adjust" | "draft" | "retry" | "mark_posted", note?, confirm? }
+// { action: "request" | "approve" | "adjust" | "draft" | "retry" | "mark_posted" | "mobile_posted", note?, confirm? }
 export const POST = route("org", async ({ org, params, id, body, session, req }) => {
   const b = await body();
   const post = await workflowAction(session!, id(params.id, "Post"), String(b.action || ""), { note: b.note, confirm: b.confirm === true, ip: clientIp(req) });

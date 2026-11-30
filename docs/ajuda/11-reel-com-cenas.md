@@ -7,7 +7,7 @@ tags: reel, cenas, vídeo, voz, legenda, biblioteca, licença
 ---
 # Reel com cenas
 
-O vídeo junta: cenas reais da sua **Biblioteca de cenas** (com zoom lento e troca a cada 3 a 4 segundos), uma **voz neural**, **legenda palavra a palavra**, um cartão de **gancho** no início e um cartão de **chamada** no fim. A trilha é sintetizada, sem direito autoral.
+O vídeo junta: cenas reais da sua **Biblioteca de cenas** (com zoom lento e troca a cada 3 a 4 segundos), uma **voz neural**, **legenda palavra a palavra**, um cartão de **gancho** no início e um cartão de **chamada** no fim. A trilha sai da biblioteca própria (composta pela Vínculo Digital, sem direito autoral de terceiros), da sua trilha ou não toca; ela abaixa sozinha enquanto a voz fala. Para usar um áudio em alta do Instagram, escolha **Pelo celular** em "Como o Reel vai sair".
 
 ## Antes: a biblioteca de cenas
 

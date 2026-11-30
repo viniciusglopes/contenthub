@@ -7,7 +7,8 @@ import { nowMs } from "@/lib/clock";
 import { FriendlyError } from "@/lib/errors";
 import { connectDB } from "@/lib/mongodb";
 import { probeVideo, videoProblems } from "@/lib/media/mp4";
-import { newName, orgDir } from "@/lib/media/store";
+import { deleteAssets, newName, orgDir } from "@/lib/media/store";
+import Post from "@/models/Post";
 import MediaAsset from "@/models/MediaAsset";
 import StudioJob from "@/models/StudioJob";
 import { clipSeconds, costUsd, modelSpec } from "./catalog";
@@ -59,7 +60,7 @@ async function finish(job: any, lock: string, set: Record<string, unknown>): Pro
 }
 
 
-interface DraftIn { title: string; caption: string; hashtags: string[]; content: string; notes: string; blockers: string[]; origName: string }
+interface DraftIn { title: string; caption: string; hashtags: string[]; content: string; notes: string; blockers: string[]; origName: string; publishMode?: "api" | "celular"; voiceOut?: string | null }
 /** Guarda o MP4 como mídia da organização e cria o RASCUNHO do post (nada é publicado sem aprovação). */
 async function saveReel(job: any, lock: string, st: any, mark: (p: number, step: string) => Promise<void>, out: string, d: DraftIn, used: Set<string>): Promise<void> {
   const org: Types.ObjectId = job.organization;
@@ -72,8 +73,18 @@ async function saveReel(job: any, lock: string, st: any, mark: (p: number, step:
   const asset: any = await MediaAsset.create({ organization: org, kind: "video", file, mime: "video/mp4", bytes, width: meta.width, height: meta.height, durationMs: meta.durationMs, fps: meta.fps, videoCodec: meta.videoCodec, audioCodec: meta.audioCodec, originalName: d.origName, originalFormat: "mp4", problems: videoProblems(meta, bytes), createdBy: job.createdBy });
   let post: any;
   try {
-    post = await createDraft({ org, name: job.createdByName || "Estúdio" }, job.project, { title: d.title, format: "reel", caption: d.caption, hashtags: d.hashtags, content: d.content, notes: d.notes, media: [asset._id], blockers: d.blockers });
+    post = await createDraft({ org, name: job.createdByName || "Estúdio" }, job.project, { title: d.title, format: "reel", caption: d.caption, hashtags: d.hashtags, content: d.content, notes: d.notes, media: [asset._id], blockers: d.blockers, publishMode: d.publishMode });
+    // versão só com a voz (para postar pelo celular escolhendo o áudio em alta no app)
+    if (d.voiceOut) {
+      const vfile = newName("mp4");
+      await rename(d.voiceOut, path.join(orgDir(org), vfile));
+      const vbytes = (await stat(path.join(orgDir(org), vfile))).size;
+      const v: any = await MediaAsset.create({ organization: org, post: post._id, variantOf: asset._id, kind: "video", file: vfile, mime: "video/mp4", bytes: vbytes, width: meta.width, height: meta.height, durationMs: meta.durationMs, fps: meta.fps, videoCodec: meta.videoCodec, audioCodec: meta.audioCodec, originalName: d.origName.replace(/\.mp4$/, "-so-voz.mp4"), originalFormat: "mp4", createdBy: job.createdBy });
+      await Post.updateOne({ _id: post._id, organization: org }, { $set: { "mobile.voiceAsset": v._id } });
+    }
   } catch (e) {
+    if (post) await deleteAssets(org, { post: post._id }).catch(() => {});
+    if (post) await Post.deleteOne({ _id: post._id, organization: org }).catch(() => {});
     await MediaAsset.deleteOne({ _id: asset._id, organization: org });
     await rm(final, { force: true });
     throw e;
@@ -100,7 +111,8 @@ async function work(job: any, lock: string): Promise<void> {
       // Reel com cenas: voz edge-tts + cenas da biblioteca + motor estudio/cenas.py
       const r = await runCenasJob(job, dir, st, mark);
       st.seconds = Math.round(r.seconds * 10) / 10;
-      await saveReel(job, lock, st, mark, r.out, { ...r.post, origName: "estudio-reel-cenas.mp4" }, used);
+      if (r.music) st.music = r.music;
+      await saveReel(job, lock, st, mark, r.out, { ...r.post, voiceOut: r.voiceOut, origName: "estudio-reel-cenas.mp4" }, used);
       return;
     }
     const { kit, logoFile } = await loadKit(org, job.project);

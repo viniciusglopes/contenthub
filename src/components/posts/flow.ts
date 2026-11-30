@@ -36,6 +36,8 @@ export interface PostT {
   review?: { requestedByName: string; requestedAt: string | null; note: string; noteByName: string; noteAt: string | null };
   publish?: { lastError: string; lastErrorKind: string; waitNote: string; uncertain: boolean; publishedAt: string | null; nextAttemptAt: string | null; attempts: number };
   history?: { at: string; type: string; by: string; note: string }[];
+  publishMode?: "api" | "celular";
+  mobile?: { readyAt: string | null; postedAt: string | null; postedByName: string; matchPending: boolean; matchNote: string };
   externalIds?: Record<string, string>;
 }
 
@@ -53,8 +55,13 @@ export const STATUS: Record<string, { label: string; chip: string; dot: string; 
   posted: { label: "Publicado", chip: "bg-green-500/20 text-green-400", dot: "bg-green-500", mark: "✓" },
   failed: { label: "Falhou", chip: "bg-red-500/20 text-red-300", dot: "bg-red-500", mark: "!" },
   missed: { label: "Perdeu o horário", chip: "bg-orange-500/20 text-orange-300", dot: "bg-orange-500", mark: "!" },
+  mobile: { label: "Pronto para postar pelo celular", chip: "bg-fuchsia-500/20 text-fuchsia-300", dot: "bg-fuchsia-400", mark: "📱" },
 };
-export const STATUS_ORDER = ["draft", "pending", "scheduled", "posted", "failed", "missed"];
+export const STATUS_ORDER = ["draft", "pending", "scheduled", "mobile", "posted", "failed", "missed"];
+
+export const PUBLISH_MODE_LABEL: Record<string, string> = { api: "Automático (API)", celular: "Pelo celular (áudio em alta no app)" };
+/** Página de postar pelo celular de um post. */
+export const mobileUrl = (id: string) => `/postar/${id}`;
 export const statusOf = (s: string) => STATUS[flowStatus(s)] || STATUS.draft;
 
 export const FORMATS: Record<string, { label: string; hint: string; auto: boolean }> = {
@@ -79,6 +86,9 @@ export { fmtAt };
 export function stateLine(post: PostT, publishing?: Publishing | null): string {
   const s = flowStatus(post.status);
   const when = whenText(post);
+  if (s === "scheduled" && post.publishMode === "celular") return `Aprovado · pronto para postar pelo celular em ${when}`;
+  if (s === "mobile") return `Pronto para postar pelo celular (marcado para ${when})`;
+  if (s === "posted" && post.publishMode === "celular" && post.mobile?.postedAt) return `Postado pelo celular em ${fmtAt(post.mobile.postedAt)}${post.mobile.postedByName ? ` por ${post.mobile.postedByName}` : ""}`;
   if (s === "scheduled") {
     if (post.publish?.waitNote) return post.publish.waitNote;
     return publishing && !publishing.on ? `Agendado para ${when} · publicação automática desligada` : `Sai em ${when}`;
@@ -104,6 +114,8 @@ export const HISTORY_LABEL: Record<string, string> = {
   publicado: "Publicado no Instagram",
   falhou: "Falhou",
   perdeu: "Perdeu o horário",
+  pronto_celular: "Pronto para postar pelo celular",
+  postado_celular: "Postado pelo celular",
 };
 
 export const fmtSize = (n: number) => (!n ? "0 MB" : n >= 1024 ** 3 ? `${(n / 1024 ** 3).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);

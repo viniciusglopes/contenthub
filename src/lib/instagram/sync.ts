@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
 import { encrypt } from "@/lib/crypto";
+import { matchMobilePosts } from "@/lib/mobile";
 import { toObjectId } from "@/lib/tenant";
 import Post from "@/models/Post";
 import SocialAccount from "@/models/SocialAccount";
@@ -330,6 +331,13 @@ export async function syncAccount(
     }
     if (insightFailures > 0)
       result.warnings.push(`${insightFailures} mídia(s) sem métricas detalhadas (a Meta não devolveu insights).`);
+
+    // 4b) Posts "postados pelo celular": casa com a mídia que apareceu no perfil (falha vira aviso)
+    try {
+      result.matchedPosts += await matchMobilePosts(org, account, now);
+    } catch (e) {
+      result.warnings.push(`Não deu para casar os posts feitos pelo celular: ${toFriendly(e).message}`);
+    }
 
     // 5) Comentários dos posts recentes (só leitura). Falha aqui vira aviso: não derruba a sincronização.
     //    Na busca de histórico não entra: os comentários do período são buscados sob demanda.

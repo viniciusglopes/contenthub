@@ -103,11 +103,11 @@ const tomorrowBR = (now: number) => new Date(`${dayKeyBR(now + 86_400_000)}T12:0
 const plain = (t: string) => t.replace(/\*/g, "");
 
 /** O post nasce SEMPRE como rascunho: publicar exige a aprovação que já existe. */
-export async function createDraft(who: Who, projectId: Types.ObjectId, input: { title: string; format: "carrossel" | "reel"; caption: string; hashtags: string[]; content: string; notes: string; media: unknown[]; blockers: string[] }): Promise<any> {
+export async function createDraft(who: Who, projectId: Types.ObjectId, input: { title: string; format: "carrossel" | "reel"; caption: string; hashtags: string[]; content: string; notes: string; media: unknown[]; blockers: string[]; publishMode?: "api" | "celular" }): Promise<any> {
   const post = await Post.create({
     organization: who.org, project: projectId, title: plain(input.title).slice(0, 140) || "Post do Estúdio", format: input.format, platforms: ["instagram"],
     scheduledDate: tomorrowBR(nowMs()), scheduledTime: "09:00", status: "draft", caption: input.caption, hashtags: input.hashtags, content: input.content,
-    productionNotes: input.notes, origin: "estudio", blockers: input.blockers, history: [historyEntry("criado", who.name, "Gerado no Estúdio")],
+    productionNotes: input.notes, origin: "estudio", blockers: input.blockers, publishMode: input.publishMode === "celular" ? "celular" : "api", history: [historyEntry("criado", who.name, "Gerado no Estúdio")],
   });
   try {
     post.media = await attachMedia(who.org, post._id, input.media);

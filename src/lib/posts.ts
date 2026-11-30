@@ -8,7 +8,7 @@ import { toObjectId } from "@/lib/tenant";
 // Só estes campos de um post podem vir do navegador. `organization` nunca.
 const FIELDS = [
   "title", "content", "caption", "format", "platforms", "scheduledDate", "scheduledTime",
-  "status", "tags", "hashtags", "cta", "productionNotes", "mediaUrls",
+  "status", "tags", "hashtags", "cta", "productionNotes", "mediaUrls", "publishMode",
 ] as const;
 
 /** Limpa o corpo de um post e confere que o projeto é da organização. */
@@ -19,6 +19,8 @@ export async function postInput(org: Types.ObjectId, body: Record<string, any>, 
   // "rascunho" ou "publicado por fora" na criação/importação; na edição, nunca.
   if (opts.partial) delete out.status;
   else if (out.status !== "posted") out.status = "draft";
+  if (out.publishMode !== undefined && out.publishMode !== "api" && out.publishMode !== "celular")
+    throw new FriendlyError("Escolha como o post sai: automático ou pelo celular.", 400, "publishMode");
   if (out.scheduledTime !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(out.scheduledTime)))
     throw new FriendlyError("Informe o horário no formato 09:00.", 400, "scheduledTime");
   if (body.project !== undefined || !opts.partial) {
