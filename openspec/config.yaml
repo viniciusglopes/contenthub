@@ -1,0 +1,34 @@
+schema: spec-driven
+
+context: |
+  Língua: toda a documentação (specs, propostas, tarefas) é escrita em português do Brasil.
+  As palavras-chave normativas do OpenSpec (SHALL, MUST) e os marcadores WHEN/THEN ficam em inglês.
+
+  Propósito: ContentHub é a plataforma white label da Vínculo Digital para gestão de conteúdo e
+  marketing de vários clientes (organizações): planejar e aprovar posts, publicar no Instagram
+  pela API oficial, ler métricas e comentários, Estúdio de criação com IA (roteiro, carrossel,
+  vídeo com cenas, vozes da nuvem), automações do direct, CRM de leads, rastreamento de site e
+  vendas (Hotmart/Kiwify, API de Conversões da Meta), tráfego pago, concorrentes, ofertas e
+  central de ajuda.
+
+  Stack: Next.js 16 (App Router, rotas em src/app/api/**/route.ts), React 19, TypeScript,
+  Tailwind 4, MongoDB com Mongoose (src/models), sharp para imagem, Python no diretório estudio/
+  (render de vídeo, cenas, edge-tts), testes com Vitest + mongodb-memory-server (tests/).
+  Implantação em container (Dockerfile) na VPS via Coolify; mídia em volume persistente (MEDIA_DIR).
+
+  Papéis: administrador da plataforma (vê todos os clientes, "entrar como", chaves por cliente,
+  chaves da casa), dono da organização (equipe, marca, aprova posts) e membro.
+
+  Cuidados:
+  - Isolamento por organização em duas camadas: toda rota nasce de route() (src/lib/api.ts) e os
+    modelos recusam consulta sem organização (src/lib/tenant.ts); tests/isolation.test.ts cobre todas as rotas.
+  - Tudo que fala com a Meta ou envia algo para fora nasce desligado: chave geral por variável de
+    ambiente E chave por cliente em Admin › Clientes (ex.: IG_PUBLISH_ENABLED, AUTOMACOES_ENABLED,
+    TRAFEGO_WRITE_ENABLED, CRM_LEAD_ADS_ENABLED, TRACKING_ENABLED, CAPI_ENABLED).
+  - Segredos de cliente gravados com AES-256-GCM (CONTENTHUB_ENC_KEY). Rotinas autenticam com CRON_TOKEN.
+  - Nunca documentar valores de segredo nem dados pessoais; citar só o nome da variável.
+
+rules:
+  specs:
+    - Descrever o comportamento atual do código, não planos.
+    - Registrar a data e o commit de origem quando acrescentar requisito (ex.: "atualizado em 01/12/2026 a partir do commit abc1234").
