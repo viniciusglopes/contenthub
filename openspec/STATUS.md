@@ -1,0 +1,4 @@
+# STATUS do OpenSpec — ContentHub
+
+- 01/12/2026: openspec iniciado (rotina noturna). 13 specs mapeadas do código de origin/main: autenticacao-e-organizacoes, posts-e-publicacao, instagram-metricas-e-comentarios, estudio, estudio-vozes (commits decc2f2 e dd1458e), automacoes-direct, contatos-e-lgpd, crm-leads, rastreamento-e-vendas, trafego-pago, concorrentes, ofertas, central-de-ajuda. validate --all: 13/13 ok. Pendente de decisão: o ▶ de prévia no Padrão só aparece em vozes com `preview: true` (41 de 242).
+- 02/12/2026: sem commits novos na main. A atualização de 01/12 ficou só na branch openspec/auto-2026-12-01 (não mergeada); como o código da main é o mesmo (dd1458e), as 13 specs e o config.yaml foram trazidos para cá e conferidos por amostragem (rotas, nomes de variáveis, 41 vozes com prévia). validate --all: 13/13 ok.
