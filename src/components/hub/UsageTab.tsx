@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { fmtWhen, send } from "@/components/http";
 import { PURPOSES, type Purpose, SERVICES } from "@/lib/studio/catalog";
-import { Card, Notice, fmtBrl, fmtUsd } from "./shared";
+import { Card, Notice, fmtBrl, fmtUsd } from "@/components/studio/shared";
 
 interface Row { _id: string; at: string; purpose: string; service: string; model: string; what: string; units: number; unit: string; usd: number; brl: number; ok: boolean; error: string; house: boolean; by: string }
 interface Group { purpose: string; service: string; model: string; house: boolean; calls: number; failed: number; units: number; unit: string; usd: number; brl: number }

@@ -25,7 +25,7 @@ Em **Estúdio › Vozes** ficam as vozes de narração da **Microsoft Azure** e 
 Vozes do Google e as **Nova** do Azure não informam o tempo de cada palavra: a legenda do vídeo é sincronizada por estimativa. As vozes Chirp HD do Google e as **Nova** não aceitam ajuste de tom.
 
 ## Chave e cota grátis
-- Cada provedor precisa de uma chave em **Estúdio › Chaves de IA** (Azure: chave e região do recurso Speech; Google: chave da API Text-to-Speech). Sem chave da conta, vale a chave da plataforma, quando liberada.
+- Cada provedor precisa de uma chave em **Hub de IA › Chaves de IA** (Azure: chave e região do recurso Speech; Google: chave da API Text-to-Speech). Sem chave da conta, vale a chave da plataforma, quando liberada.
 - O uso é contado **por provedor**, em caracteres. O padrão é 500 mil caracteres por mês no Azure (plano grátis F0) e 1 milhão no Google; dá para mudar no campo **Cota mensal** da chave.
 - Em **80%** a tela Vozes avisa. Em **100%** os vídeos passam sozinhos para a voz gratuita (edge-tts) até o mês virar.
 - Se o provedor não responder na hora do vídeo, o vídeo inteiro é narrado na voz gratuita mais parecida (mesmo idioma e gênero) e a nota do rascunho explica o motivo. O vídeo nunca mistura vozes.

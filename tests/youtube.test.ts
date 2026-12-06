@@ -101,7 +101,7 @@ describe("fluxo ponta a ponta (IA simulada, YouTube simulado)", () => {
     ch = r.data;
     const g = await call(canalGerar.POST, { method: "POST", path: "/x", cookie, params: { id: ch._id }, body: { etapa: "nicho", niche: NICHE } });
     expect(g.status).toBe(400);
-    expect(g.data.error).toMatch(/Estúdio › Chaves de IA/);
+    expect(g.data.error).toMatch(/Hub de IA › Chaves de IA/);
   });
   it("3 nichos lado a lado, o 4º é recusado; escolher o vencedor passa para a ficha", async () => {
     await key();

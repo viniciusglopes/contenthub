@@ -20,7 +20,7 @@ A lista acima mostra o andamento **do projeto escolhido**, lido agora do sistema
 2. Gere o **token do Instagram** e cole no ContentHub. Veja [Token do Instagram](artigo:token-instagram).
 3. Se for acompanhar anúncios, conecte a **conta de anúncio**. Veja [Token da Meta para Tráfego](artigo:token-meta-ads).
 4. Preencha o **Kit de marca** no Estúdio. Veja [Estúdio](artigo:estudio).
-5. Se quiser que a IA escreva, cadastre uma **chave de IA**. Veja [Chaves de IA e integrações](artigo:chaves-e-integracoes).
+5. Se quiser que a IA escreva, cadastre uma **chave de IA** no **Hub de IA**. Veja [Chaves de IA e integrações](artigo:chaves-e-integracoes).
 6. Para vídeos, monte a **biblioteca de cenas** e um **padrão de vídeo**. Veja [Reel com cenas](artigo:reel-com-cenas) e [Padrões de vídeo](artigo:padroes-de-video).
 7. Crie, aprove e agende. Veja [Calendário e aprovação](artigo:calendario-e-aprovacao).
 

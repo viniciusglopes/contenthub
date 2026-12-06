@@ -25,7 +25,7 @@ export const KIND_HINT: Record<VoiceKind, string> = {
 };
 
 /**
- * Provedores: serviço da chave (Estúdio › Chaves de IA) e cota grátis mensal padrão em caracteres.
+ * Provedores: serviço da chave (Hub de IA › Chaves de IA) e cota grátis mensal padrão em caracteres.
  * Azure F0: 500 mil caracteres por mês (página de preços do Azure Speech). Google: a cota grátis
  * muda por tipo de voz (Standard/WaveNet maior, Neural2/Chirp 3 HD menor); usamos 1 milhão como
  * padrão conservador. Os dois valores podem ser trocados no campo "Cota mensal" da chave.

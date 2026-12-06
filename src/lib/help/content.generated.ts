@@ -14,7 +14,7 @@ export const ARTICLES: Article[] = [
       "checklist",
       "contas"
     ],
-    "body": "# Primeiros passos\n\nA lista acima mostra o andamento **do projeto escolhido**, lido agora do sistema. Clique em um passo para abrir o artigo dele.\n\n- **feito**: já está pronto.\n- **falta fazer**: ainda precisa de você.\n- **para saber**: não depende de você ou não dá para conferir daqui.\n- **ainda não disponível**: o ContentHub ainda não faz.\n\n## A ordem que recomendamos\n\n1. Deixe o Instagram como **conta profissional** e, se for usar Tráfego, ligue a uma **Página do Facebook**. Veja [Conta profissional e Página](artigo:conta-profissional).\n2. Gere o **token do Instagram** e cole no ContentHub. Veja [Token do Instagram](artigo:token-instagram).\n3. Se for acompanhar anúncios, conecte a **conta de anúncio**. Veja [Token da Meta para Tráfego](artigo:token-meta-ads).\n4. Preencha o **Kit de marca** no Estúdio. Veja [Estúdio](artigo:estudio).\n5. Se quiser que a IA escreva, cadastre uma **chave de IA**. Veja [Chaves de IA e integrações](artigo:chaves-e-integracoes).\n6. Para vídeos, monte a **biblioteca de cenas** e um **padrão de vídeo**. Veja [Reel com cenas](artigo:reel-com-cenas) e [Padrões de vídeo](artigo:padroes-de-video).\n7. Crie, aprove e agende. Veja [Calendário e aprovação](artigo:calendario-e-aprovacao).\n\n> **Publicação automática:** começa desligada em toda conta. Você pode criar, aprovar e agendar normalmente. Veja [Por que a publicação está desligada](artigo:publicacao-desligada)."
+    "body": "# Primeiros passos\n\nA lista acima mostra o andamento **do projeto escolhido**, lido agora do sistema. Clique em um passo para abrir o artigo dele.\n\n- **feito**: já está pronto.\n- **falta fazer**: ainda precisa de você.\n- **para saber**: não depende de você ou não dá para conferir daqui.\n- **ainda não disponível**: o ContentHub ainda não faz.\n\n## A ordem que recomendamos\n\n1. Deixe o Instagram como **conta profissional** e, se for usar Tráfego, ligue a uma **Página do Facebook**. Veja [Conta profissional e Página](artigo:conta-profissional).\n2. Gere o **token do Instagram** e cole no ContentHub. Veja [Token do Instagram](artigo:token-instagram).\n3. Se for acompanhar anúncios, conecte a **conta de anúncio**. Veja [Token da Meta para Tráfego](artigo:token-meta-ads).\n4. Preencha o **Kit de marca** no Estúdio. Veja [Estúdio](artigo:estudio).\n5. Se quiser que a IA escreva, cadastre uma **chave de IA** no **Hub de IA**. Veja [Chaves de IA e integrações](artigo:chaves-e-integracoes).\n6. Para vídeos, monte a **biblioteca de cenas** e um **padrão de vídeo**. Veja [Reel com cenas](artigo:reel-com-cenas) e [Padrões de vídeo](artigo:padroes-de-video).\n7. Crie, aprove e agende. Veja [Calendário e aprovação](artigo:calendario-e-aprovacao).\n\n> **Publicação automática:** começa desligada em toda conta. Você pode criar, aprovar e agendar normalmente. Veja [Por que a publicação está desligada](artigo:publicacao-desligada)."
   },
   {
     "id": "conta-profissional",
@@ -130,6 +130,7 @@ export const ARTICLES: Article[] = [
     "order": 9,
     "admin": false,
     "tags": [
+      "hub de ia",
       "ia",
       "chave",
       "anthropic",
@@ -139,7 +140,7 @@ export const ARTICLES: Article[] = [
       "teto",
       "integrações"
     ],
-    "body": "# Chaves de IA e teto de gasto\n\nSem chave nenhuma o Estúdio já funciona: você escreve o roteiro e o sistema faz a arte e o vídeo. A IA entra para **escrever roteiros**, **narrar** (Reel comum) e **gerar imagem ou vídeo**.\n\n## Cadastrar uma chave\n\n1. No menu, clique em **Estúdio** e depois na aba **Chaves de IA**.\n2. Escolha o serviço, cole a chave e marque para que ela serve (texto, voz, imagem, vídeo).\n3. Clique em **Testar**.\n\n**O que você deve ver:** \"Chave funcionando\". A chave fica guardada criptografada e não volta para a tela.\n\nSe tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta primeiro; se uma falhar, a próxima tenta.\n\n## Teto do mês\n\n- Cada conta tem um **teto mensal** de gasto com IA (padrão de US$ 5). Só o administrador da plataforma muda.\n- Antes de uma geração paga aparece o custo estimado; acima de um valor pequeno, você confirma.\n- Bateu o teto, as gerações com IA param até o mês virar.\n\n## Onde ver o gasto\n\n**Estúdio**, aba **Uso e custos**: cada chamada com serviço, modelo, custo em dólar e em real (cotação do dia).\n\n> O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.\n\n## Outras integrações\n\n- [YouTube](artigo:youtube) e [Pexels](artigo:pexels).\n- Instagram: [Token do Instagram](artigo:token-instagram). Anúncios: [Token da Meta para Tráfego](artigo:token-meta-ads)."
+    "body": "# Chaves de IA e teto de gasto\n\nAs chaves ficam no **Hub de IA**, no menu principal, e valem para **todas as áreas e todos os projetos** da conta:\n\n- **Texto**: temas e roteiros do Estúdio; etapas do YouTube, da nota do nicho ao briefing da thumbnail.\n- **Voz**: narração do Reel e do Reel com cenas.\n- **Imagem**: fundo das cenas do Reel.\n- **Vídeo**: cenas do Reel com vídeo de IA.\n\nSem chave nenhuma o Estúdio já funciona: você escreve o roteiro e o sistema faz a arte e o vídeo. A IA entra para **escrever roteiros**, **narrar** (Reel comum) e **gerar imagem ou vídeo**.\n\n## Cadastrar uma chave\n\n1. No menu, clique em **Hub de IA** e fique na aba **Chaves de IA**.\n2. Escolha o serviço, cole a chave e marque para que ela serve (texto, voz, imagem, vídeo).\n3. Clique em **Testar**.\n\n**O que você deve ver:** \"Chave funcionando\". A chave fica guardada criptografada e não volta para a tela.\n\nSe tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta primeiro; se uma falhar, a próxima tenta.\n\n## Teto do mês\n\n- Cada conta tem um **teto mensal** de gasto com IA (padrão de US$ 5). Só o administrador da plataforma muda.\n- Antes de uma geração paga aparece o custo estimado; acima de um valor pequeno, você confirma.\n- Bateu o teto, as gerações com IA param até o mês virar.\n\n## Onde ver o gasto\n\n**Hub de IA**, aba **Uso e custos**: cada chamada com serviço, modelo, custo em dólar e em real (cotação do dia).\n\n> O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.\n\n## Outras integrações\n\n- [YouTube](artigo:youtube) e [Pexels](artigo:pexels).\n- Instagram: [Token do Instagram](artigo:token-instagram). Anúncios: [Token da Meta para Tráfego](artigo:token-meta-ads)."
   },
   {
     "id": "estudio",
@@ -154,7 +155,7 @@ export const ARTICLES: Article[] = [
       "carrossel",
       "reel"
     ],
-    "body": "# Estúdio\n\nO Estúdio cria posts a partir do **Kit de marca** do projeto. Tudo que sai daqui vira **rascunho** no calendário: nada é publicado sem aprovação.\n\n## Kit de marca (faça primeiro)\n\n1. **Estúdio**, aba **Kit de marca**.\n2. Preencha o nome que assina, o @, as cores, a fonte e o setor.\n3. Envie o logo (PNG de preferência).\n4. Clique em **Salvar**.\n\n**O que você deve ver:** a prévia de um slide com as suas cores. Os avisos em amarelo dizem o que falta; os que travam a aprovação aparecem como pendência.\n\n## As abas\n\n- **Carrossel**: roteiro (à mão ou por IA) e arte em 1080 x 1350.\n- **Reel**: vídeo com texto animado e legenda, sobre as suas imagens ou o fundo da marca.\n- **Reel com cenas**: vídeo com cenas reais em movimento e legenda palavra a palavra. Veja [Reel com cenas](artigo:reel-com-cenas).\n- **Padrões de vídeo**: o jeito salvo de fazer os vídeos. Veja [Padrões de vídeo](artigo:padroes-de-video).\n- **Biblioteca de cenas**: os clipes da conta.\n- **Chaves de IA** e **Uso e custos**: veja [Chaves de IA](artigo:chaves-e-integracoes)."
+    "body": "# Estúdio\n\nO Estúdio cria posts a partir do **Kit de marca** do projeto. Tudo que sai daqui vira **rascunho** no calendário: nada é publicado sem aprovação.\n\n## Kit de marca (faça primeiro)\n\n1. **Estúdio**, aba **Kit de marca**.\n2. Preencha o nome que assina, o @, as cores, a fonte e o setor.\n3. Envie o logo (PNG de preferência).\n4. Clique em **Salvar**.\n\n**O que você deve ver:** a prévia de um slide com as suas cores. Os avisos em amarelo dizem o que falta; os que travam a aprovação aparecem como pendência.\n\n## As abas\n\n- **Carrossel**: roteiro (à mão ou por IA) e arte em 1080 x 1350.\n- **Reel**: vídeo com texto animado e legenda, sobre as suas imagens ou o fundo da marca.\n- **Reel com cenas**: vídeo com cenas reais em movimento e legenda palavra a palavra. Veja [Reel com cenas](artigo:reel-com-cenas).\n- **Padrões de vídeo**: o jeito salvo de fazer os vídeos. Veja [Padrões de vídeo](artigo:padroes-de-video).\n- **Biblioteca de cenas**: os clipes da conta.\n\nAs chaves de IA e o gasto ficam no **Hub de IA**, no menu principal. Veja [Chaves de IA](artigo:chaves-e-integracoes)."
   },
   {
     "id": "reel-com-cenas",
@@ -207,7 +208,7 @@ export const ARTICLES: Article[] = [
       "masculina",
       "feminina"
     ],
-    "body": "# Vozes\n\nEm **Estúdio › Vozes** ficam as vozes de narração da **Microsoft Azure** e do **Google Cloud**, em português do Brasil e em espanhol (México, EUA e Espanha).\n\n## Ouvir e escolher\n1. Escolha o **idioma**. Se quiser, filtre por **provedor** (Azure ou Google) e por **tipo** (Padrão, HD ou Nova).\n2. As vozes aparecem separadas em **Masculinas** e **Femininas**. Toque no **play** para ouvir a prévia.\n3. Gostou? Toque em **Usar no canal**, escolha o projeto, o padrão de vídeo, a velocidade, o tom e, quando a voz tiver, o estilo (por exemplo \"voz suave\").\n4. Toque em **Gravar no padrão**. Os próximos vídeos desse padrão saem com essa voz.\n\n> Ouvir a prévia **não gasta** a cota: ela foi gravada uma vez e fica guardada.\n\n## Tipos de voz\n- **Padrão**: voz neural comum.\n- **HD**: mais natural (Azure Dragon HD, Google Chirp 3 HD e Studio).\n- **Nova**: geração nova da Microsoft (MAI-Voice), ainda em prévia por lá.\n\nVozes do Google e as **Nova** do Azure não informam o tempo de cada palavra: a legenda do vídeo é sincronizada por estimativa. As vozes Chirp HD do Google e as **Nova** não aceitam ajuste de tom.\n\n## Chave e cota grátis\n- Cada provedor precisa de uma chave em **Estúdio › Chaves de IA** (Azure: chave e região do recurso Speech; Google: chave da API Text-to-Speech). Sem chave da conta, vale a chave da plataforma, quando liberada.\n- O uso é contado **por provedor**, em caracteres. O padrão é 500 mil caracteres por mês no Azure (plano grátis F0) e 1 milhão no Google; dá para mudar no campo **Cota mensal** da chave.\n- Em **80%** a tela Vozes avisa. Em **100%** os vídeos passam sozinhos para a voz gratuita (edge-tts) até o mês virar.\n- Se o provedor não responder na hora do vídeo, o vídeo inteiro é narrado na voz gratuita mais parecida (mesmo idioma e gênero) e a nota do rascunho explica o motivo. O vídeo nunca mistura vozes."
+    "body": "# Vozes\n\nEm **Estúdio › Vozes** ficam as vozes de narração da **Microsoft Azure** e do **Google Cloud**, em português do Brasil e em espanhol (México, EUA e Espanha).\n\n## Ouvir e escolher\n1. Escolha o **idioma**. Se quiser, filtre por **provedor** (Azure ou Google) e por **tipo** (Padrão, HD ou Nova).\n2. As vozes aparecem separadas em **Masculinas** e **Femininas**. Toque no **play** para ouvir a prévia.\n3. Gostou? Toque em **Usar no canal**, escolha o projeto, o padrão de vídeo, a velocidade, o tom e, quando a voz tiver, o estilo (por exemplo \"voz suave\").\n4. Toque em **Gravar no padrão**. Os próximos vídeos desse padrão saem com essa voz.\n\n> Ouvir a prévia **não gasta** a cota: ela foi gravada uma vez e fica guardada.\n\n## Tipos de voz\n- **Padrão**: voz neural comum.\n- **HD**: mais natural (Azure Dragon HD, Google Chirp 3 HD e Studio).\n- **Nova**: geração nova da Microsoft (MAI-Voice), ainda em prévia por lá.\n\nVozes do Google e as **Nova** do Azure não informam o tempo de cada palavra: a legenda do vídeo é sincronizada por estimativa. As vozes Chirp HD do Google e as **Nova** não aceitam ajuste de tom.\n\n## Chave e cota grátis\n- Cada provedor precisa de uma chave em **Hub de IA › Chaves de IA** (Azure: chave e região do recurso Speech; Google: chave da API Text-to-Speech). Sem chave da conta, vale a chave da plataforma, quando liberada.\n- O uso é contado **por provedor**, em caracteres. O padrão é 500 mil caracteres por mês no Azure (plano grátis F0) e 1 milhão no Google; dá para mudar no campo **Cota mensal** da chave.\n- Em **80%** a tela Vozes avisa. Em **100%** os vídeos passam sozinhos para a voz gratuita (edge-tts) até o mês virar.\n- Se o provedor não responder na hora do vídeo, o vídeo inteiro é narrado na voz gratuita mais parecida (mesmo idioma e gênero) e a nota do rascunho explica o motivo. O vídeo nunca mistura vozes."
   },
   {
     "id": "calendario-e-aprovacao",
@@ -584,7 +585,7 @@ export const ARTICLES: Article[] = [
       "calendário",
       "monetização"
     ],
-    "body": "# YouTube: planejar e produzir um canal\n\nNo menu, clique em **YouTube**, escolha o projeto e clique em **Começar**. A tela tem duas abas: **Ficha do canal** e **Calendário e vídeos**.\n\n## Ficha do canal (semana 1)\n\n1. **Nota do nicho**: escreva o nicho com assunto e público (ex.: mistérios da aviação comercial para quem viaja) e clique em **Avaliar nicho**. Avalie até 3 nichos: eles aparecem lado a lado com a nota de 1 a 10 em 5 fatores, o total de 0 a 50, o veredito, o maior risco e o ângulo. Clique em **Escolher este** no que você aguenta produzir por 6 meses.\n2. **Concorrente**: com a chave do YouTube, digite o @ do maior canal do nicho e clique em **Buscar os 10 mais vistos**. Sem a chave, clique em colar a lista, escreva um vídeo por linha (título | visualizações | duração | publicado) e envie as thumbnails na mesma ordem. Depois clique em **Analisar concorrente**: sai a fórmula de título, a estratégia de thumbnail e a lacuna.\n3. **Identidade**: nome, posicionamento, tom de voz, espectador-alvo e a série recorrente.\n4. **Palavras-chave**: 5 principais, cauda longa, perguntas e subtemas.\n5. **Ritmo e calendário**: vídeos por semana, dias, narração e regras. **Gerar calendário de 30 dias** cria um cartão para cada vídeo.\n\nTudo que a IA escreve pode ser editado. Use **Salvar** na barra de baixo. Cada texto guarda o histórico das versões anteriores.\n\n> **Buscas mensais e CPM são ESTIMATIVA:** a IA não tem o volume de busca do YouTube. Confira as palavras no Google Trends (Brasil, pesquisa do YouTube, 12 meses).\n\n## Calendário e vídeos (semanas 2 a 4)\n\n1. Clique num cartão para abrir o vídeo.\n2. **Títulos**: 10 títulos na mistura do método. Escolha um.\n3. **Gancho**: os primeiros 60 segundos em 4 blocos.\n4. **Roteiro**: a narração em 4 fases, cerca de 11 minutos. O gancho vira a Fase 1.\n5. **Thumbnail**: o briefing com fundo, texto, emoção, cores e variações A/B.\n6. **Checklist**: as 8 perguntas de monetização. **Marcar como pronto** só libera com as 8 marcadas e o roteiro escrito.\n\nA ficha do canal entra sozinha em todo pedido à IA. Você nunca precisa colar.\n\n## Custos\n\nA IA usa as chaves de texto do Estúdio (Estúdio › Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.\n\n## Ainda não disponível\n\nNarração, edição, upload e os números do Studio (prompt 10) ficam para as próximas etapas."
+    "body": "# YouTube: planejar e produzir um canal\n\nNo menu, clique em **YouTube**, escolha o projeto e clique em **Começar**. A tela tem duas abas: **Ficha do canal** e **Calendário e vídeos**.\n\n## Ficha do canal (semana 1)\n\n1. **Nota do nicho**: escreva o nicho com assunto e público (ex.: mistérios da aviação comercial para quem viaja) e clique em **Avaliar nicho**. Avalie até 3 nichos: eles aparecem lado a lado com a nota de 1 a 10 em 5 fatores, o total de 0 a 50, o veredito, o maior risco e o ângulo. Clique em **Escolher este** no que você aguenta produzir por 6 meses.\n2. **Concorrente**: com a chave do YouTube, digite o @ do maior canal do nicho e clique em **Buscar os 10 mais vistos**. Sem a chave, clique em colar a lista, escreva um vídeo por linha (título | visualizações | duração | publicado) e envie as thumbnails na mesma ordem. Depois clique em **Analisar concorrente**: sai a fórmula de título, a estratégia de thumbnail e a lacuna.\n3. **Identidade**: nome, posicionamento, tom de voz, espectador-alvo e a série recorrente.\n4. **Palavras-chave**: 5 principais, cauda longa, perguntas e subtemas.\n5. **Ritmo e calendário**: vídeos por semana, dias, narração e regras. **Gerar calendário de 30 dias** cria um cartão para cada vídeo.\n\nTudo que a IA escreve pode ser editado. Use **Salvar** na barra de baixo. Cada texto guarda o histórico das versões anteriores.\n\n> **Buscas mensais e CPM são ESTIMATIVA:** a IA não tem o volume de busca do YouTube. Confira as palavras no Google Trends (Brasil, pesquisa do YouTube, 12 meses).\n\n## Calendário e vídeos (semanas 2 a 4)\n\n1. Clique num cartão para abrir o vídeo.\n2. **Títulos**: 10 títulos na mistura do método. Escolha um.\n3. **Gancho**: os primeiros 60 segundos em 4 blocos.\n4. **Roteiro**: a narração em 4 fases, cerca de 11 minutos. O gancho vira a Fase 1.\n5. **Thumbnail**: o briefing com fundo, texto, emoção, cores e variações A/B.\n6. **Checklist**: as 8 perguntas de monetização. **Marcar como pronto** só libera com as 8 marcadas e o roteiro escrito.\n\nA ficha do canal entra sozinha em todo pedido à IA. Você nunca precisa colar.\n\n## Custos\n\nA IA usa as chaves de texto do **Hub de IA** (aba Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.\n\n## Ainda não disponível\n\nNarração, edição, upload e os números do Studio (prompt 10) ficam para as próximas etapas."
   },
   {
     "id": "admin-clientes",
@@ -750,6 +751,39 @@ export const SCREENS: Screen[] = [
     ]
   },
   {
+    "id": "hub-ia-chaves",
+    "area": "hub-ia",
+    "title": "Hub de IA: chaves",
+    "summary": "As chaves de IA de todas as áreas. Cadastrar as chaves dos provedores de IA, em ordem de preferência.",
+    "article": "chaves-e-integracoes",
+    "order": 8,
+    "admin": false,
+    "image": "/ajuda/telas/hub-ia-chaves.webp",
+    "width": 1280,
+    "height": 800,
+    "steps": [
+      "**Hub de IA**: vale para todas as áreas (Estúdio, YouTube) e todos os projetos.",
+      "**Chaves de IA**: as chaves da sua conta (texto, voz, imagem e vídeo).",
+      "**Adicionar chave**: escolha o provedor e cole a chave. Ela fica guardada criptografada."
+    ]
+  },
+  {
+    "id": "hub-ia-uso",
+    "area": "hub-ia",
+    "title": "Hub de IA: uso e custos",
+    "summary": "Quanto a IA gastou no mês e o teto da conta.",
+    "article": "chaves-e-integracoes",
+    "order": 9,
+    "admin": false,
+    "image": "/ajuda/telas/hub-ia-uso.webp",
+    "width": 1280,
+    "height": 800,
+    "steps": [
+      "**Uso e custos**: o gasto por provedor e por tipo.",
+      "**Período**: este mês, mês passado ou datas suas."
+    ]
+  },
+  {
     "id": "estudio-carrossel",
     "area": "estudio",
     "title": "Estúdio: carrossel",
@@ -857,38 +891,6 @@ export const SCREENS: Screen[] = [
       "**Kit de marca**: um kit por projeto.",
       "**Nome e @**: aparecem nas artes.",
       "**Setor**: liga as regras do conselho profissional (por exemplo, odontologia)."
-    ]
-  },
-  {
-    "id": "estudio-chaves",
-    "area": "estudio",
-    "title": "Estúdio: chaves de IA",
-    "summary": "Cadastrar as chaves dos provedores de IA, em ordem de preferência.",
-    "article": "chaves-e-integracoes",
-    "order": 16,
-    "admin": false,
-    "image": "/ajuda/telas/estudio-chaves.webp",
-    "width": 1280,
-    "height": 800,
-    "steps": [
-      "**Chaves de IA**: as chaves da sua conta (texto, voz, imagem e vídeo).",
-      "**Adicionar chave**: escolha o provedor e cole a chave. Ela fica guardada criptografada."
-    ]
-  },
-  {
-    "id": "estudio-uso",
-    "area": "estudio",
-    "title": "Estúdio: uso e custos",
-    "summary": "Quanto a IA gastou no mês e o teto da conta.",
-    "article": "chaves-e-integracoes",
-    "order": 17,
-    "admin": false,
-    "image": "/ajuda/telas/estudio-uso.webp",
-    "width": 1280,
-    "height": 800,
-    "steps": [
-      "**Uso e custos**: o gasto por provedor e por tipo.",
-      "**Período**: este mês, mês passado ou datas suas."
     ]
   },
   {

@@ -25,4 +25,5 @@ O Estúdio cria posts a partir do **Kit de marca** do projeto. Tudo que sai daqu
 - **Reel com cenas**: vídeo com cenas reais em movimento e legenda palavra a palavra. Veja [Reel com cenas](artigo:reel-com-cenas).
 - **Padrões de vídeo**: o jeito salvo de fazer os vídeos. Veja [Padrões de vídeo](artigo:padroes-de-video).
 - **Biblioteca de cenas**: os clipes da conta.
-- **Chaves de IA** e **Uso e custos**: veja [Chaves de IA](artigo:chaves-e-integracoes).
+
+As chaves de IA e o gasto ficam no **Hub de IA**, no menu principal. Veja [Chaves de IA](artigo:chaves-e-integracoes).

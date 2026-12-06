@@ -67,7 +67,9 @@ describe("popup: print de cada tela e passos de fora", () => {
     const ids = new Set(ARTICLES.map((a) => a.id));
     const sids = new Set(SCREENS.map((s) => s.id));
     for (const id of LINKED_SCREENS) expect(sids.has(id), id).toBe(true);
-    for (const v of ["calendar", "list", "aprovacoes", "projetos", "instagram", "estudio", "trafego", "concorrentes", "automacoes", "contatos", "crm", "ajuda", "clientes", "conta", "configuracoes"]) expect(sids.has(screenFor(v)), v).toBe(true);
+    for (const v of ["calendar", "list", "aprovacoes", "projetos", "instagram", "hub-ia", "estudio", "trafego", "concorrentes", "automacoes", "contatos", "crm", "ajuda", "clientes", "conta", "configuracoes"]) expect(sids.has(screenFor(v)), v).toBe(true);
+    expect(screenFor("hub-ia", "uso")).toBe("hub-ia-uso");
+    expect(helpFor("hub-ia", "uso")).toBe("chaves-e-integracoes");
     expect(screenFor("crm", "funis")).toBe("crm-etapas");
     expect(screenFor("concorrentes", "ofertas")).toBe("ofertas");
     expect(screenFor("configuracoes", "apis")).toBe("config-apis");

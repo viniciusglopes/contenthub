@@ -6,7 +6,7 @@ import { type CloudProvider, PROVIDERS, type QuotaState } from "./vozes";
 type Org = Types.ObjectId;
 
 // VOZ NA NUVEM (Azure, Google) no lado do servidor: qual chave a organização usa (a PRÓPRIA,
-// cadastrada por ela em Estúdio › Chaves; a da casa só se o administrador liberou a voz da casa
+// cadastrada por ela em Hub de IA › Chaves de IA; a da casa só se o administrador liberou a voz da casa
 // para esta conta) e quanto da cota grátis do mês (e do limite da conta) já foi.
 
 export async function cloudCredFor(org: Org, provider: CloudProvider): Promise<Cred | null> {
@@ -25,7 +25,7 @@ export async function cloudStatus(org: Org, provider: CloudProvider): Promise<Cl
 export async function cloudForJob(org: Org, provider: CloudProvider): Promise<{ cred: Cred | null; quota: QuotaState | null; reason: string }> {
   const label = PROVIDERS[provider].label;
   const cred = await cloudCredFor(org, provider);
-  if (!cred) return { cred: null, quota: null, reason: `nenhuma chave do ${label} cadastrada (Estúdio › Chaves de IA)` };
+  if (!cred) return { cred: null, quota: null, reason: `nenhuma chave do ${label} cadastrada (Hub de IA › Chaves de IA)` };
   const quota = await voiceQuota(org, cred.service, cred.house, cred.extra.monthlyChars);
   if (quota.level === "esgotada") return { cred: null, quota, reason: `cota grátis do ${label} no mês esgotada` };
   return { cred, quota, reason: "" };

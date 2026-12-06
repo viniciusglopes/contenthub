@@ -2,19 +2,18 @@
 /* eslint-disable react-hooks/set-state-in-effect -- aba lida do link e carga inicial */
 
 import { useCallback, useEffect, useState } from "react";
-import { BarChart3, Clapperboard, Film, GalleryHorizontalEnd, KeyRound, LayoutTemplate, Library, Mic, Palette } from "lucide-react";
+import { Clapperboard, Film, GalleryHorizontalEnd, LayoutTemplate, Library, Mic, Palette } from "lucide-react";
 import { send } from "@/components/http";
 import type { PostT, ProjectLite } from "@/components/posts/flow";
+import { hasAi } from "@/lib/hub-ia";
 import { PURPOSE_KEYS } from "@/lib/studio/catalog";
 import type { CarouselScript } from "@/lib/studio/script";
 import CarouselTab from "./CarouselTab";
-import KeysTab from "./KeysTab";
 import BibliotecaTab from "./BibliotecaTab";
 import CenasTab from "./CenasTab";
 import KitTab from "./KitTab";
 import PadroesTab from "./PadroesTab";
 import ReelTab, { JOB_ACTIVE, type JobT } from "./ReelTab";
-import UsageTab from "./UsageTab";
 import VozesTab from "./VozesTab";
 import { Notice, linkBtn } from "./shared";
 
@@ -26,18 +25,15 @@ const TABS = [
   { id: "vozes", label: "Vozes", icon: Mic },
   { id: "biblioteca", label: "Biblioteca de cenas", icon: Library },
   { id: "kit", label: "Kit de marca", icon: Palette },
-  { id: "chaves", label: "Chaves de IA", icon: KeyRound },
-  { id: "uso", label: "Uso e custos", icon: BarChart3 },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 // ESTÚDIO: criar carrossel e Reel a partir do kit de marca do projeto. Vive dentro da casca do
 // ContentHub (menu, projeto selecionado) e a aba fica no link (?view=estudio&aba=reel).
-export default function StudioPanel({ projects, selectedProject, onSelectProject, isAdmin, onDraft, onOpenPost }: { projects: ProjectLite[]; selectedProject: string; onSelectProject: (id: string) => void; isAdmin: boolean; onDraft: (post: PostT) => void; onOpenPost: (id: string) => void }) {
+export default function StudioPanel({ projects, selectedProject, onSelectProject, carousel, setCarousel, goKeys, onDraft, onOpenPost }: { projects: ProjectLite[]; selectedProject: string; onSelectProject: (id: string) => void; carousel: CarouselScript | null; setCarousel: (s: CarouselScript | null) => void; goKeys: () => void; onDraft: (post: PostT) => void; onOpenPost: (id: string) => void }) {
   const [tab, setTabState] = useState<Tab>("carrossel");
   const [ai, setAi] = useState<Record<string, boolean>>({});
   const [jobs, setJobs] = useState<JobT[]>([]);
-  const [carousel, setCarousel] = useState<CarouselScript | null>(null);
   const [savedPost, setSavedPost] = useState<PostT | null>(null);
   const project = projects.some((p) => p._id === selectedProject) ? selectedProject : projects[0]?._id || "";
 
@@ -60,7 +56,7 @@ export default function StudioPanel({ projects, selectedProject, onSelectProject
   // quais finalidades têm provedor (chave própria ou da casa): decide o que a tela oferece
   const loadAi = useCallback(async () => {
     const r = await send<{ keys: { active: boolean; hasKey: boolean; purposes: string[] }[]; house: Record<string, string[]> }>("GET", "/api/estudio/chaves");
-    if (r.ok) setAi(Object.fromEntries(PURPOSE_KEYS.map((p) => [p, r.data!.keys.some((k) => k.active && k.hasKey && k.purposes.includes(p)) || (r.data!.house[p] || []).length > 0])));
+    if (r.ok) setAi(Object.fromEntries(PURPOSE_KEYS.map((p) => [p, hasAi(r.data!, p)])));
   }, []);
   const loadJobs = useCallback(async () => {
     const r = await send<JobT[]>("GET", "/api/estudio/trabalhos");
@@ -78,7 +74,6 @@ export default function StudioPanel({ projects, selectedProject, onSelectProject
     const t = setInterval(loadJobs, 3000);
     return () => clearInterval(t);
   }, [running, loadJobs]);
-  useEffect(() => { if (tab !== "chaves") loadAi(); }, [tab, loadAi]);
 
   async function seen(id: string) {
     setJobs((list) => list.map((j) => (j._id === id ? { ...j, seen: true } : j)));
@@ -112,15 +107,13 @@ export default function StudioPanel({ projects, selectedProject, onSelectProject
         ))}
         {savedPost && <Notice tone="ok" onClose={() => setSavedPost(null)}>Carrossel salvo como rascunho para amanhã às 09:00. <button type="button" className={`${linkBtn} !text-green-100`} onClick={() => { onOpenPost(savedPost._id); setSavedPost(null); }}>Abrir o rascunho</button></Notice>}
 
-        {tab === "carrossel" && <CarouselTab key={project} project={project} hasText={Boolean(ai.texto)} script={carousel} setScript={setCarousel} onDraft={(p) => { setSavedPost(p); onDraft(p); }} goKeys={() => setTab("chaves")} />}
-        {tab === "reel" && <ReelTab key={project} project={project} ai={ai} carousel={carousel} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goKeys={() => setTab("chaves")} />}
-        {tab === "cenas" && <CenasTab key={project} project={project} ai={ai} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goTab={setTab} />}
+        {tab === "carrossel" && <CarouselTab key={project} project={project} hasText={Boolean(ai.texto)} script={carousel} setScript={setCarousel} onDraft={(p) => { setSavedPost(p); onDraft(p); }} goKeys={goKeys} />}
+        {tab === "reel" && <ReelTab key={project} project={project} ai={ai} carousel={carousel} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goKeys={goKeys} />}
+        {tab === "cenas" && <CenasTab key={project} project={project} ai={ai} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goTab={setTab} goKeys={goKeys} />}
         {tab === "padroes" && <PadroesTab key={project} project={project} />}
-        {tab === "vozes" && <VozesTab key={project} projects={projects} project={project} goKeys={() => setTab("chaves")} />}
+        {tab === "vozes" && <VozesTab key={project} projects={projects} project={project} goKeys={goKeys} />}
         {tab === "biblioteca" && <BibliotecaTab />}
         {tab === "kit" && <KitTab key={project} project={project} />}
-        {tab === "chaves" && <KeysTab isAdmin={isAdmin} />}
-        {tab === "uso" && <UsageTab />}
       </div>
     </div>
   );

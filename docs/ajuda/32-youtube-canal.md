@@ -34,7 +34,7 @@ A ficha do canal entra sozinha em todo pedido à IA. Você nunca precisa colar.
 
 ## Custos
 
-A IA usa as chaves de texto do Estúdio (Estúdio › Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.
+A IA usa as chaves de texto do **Hub de IA** (aba Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.
 
 ## Ainda não disponível
 

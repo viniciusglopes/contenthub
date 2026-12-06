@@ -1,7 +1,7 @@
 // MÓDULO YOUTUBE (ES-0177): canal (ficha + nicho + concorrente + identidade + palavras-chave +
 // calendário) e vídeos (títulos → gancho → roteiro → thumbnail → checklist → pronto).
 // IA: a MESMA cadeia de provedores de texto do Estúdio (chaves do cliente, depois as da casa),
-// com teto mensal, confirmação acima do valor configurado e registro de uso (Estúdio › Uso).
+// com teto mensal, confirmação acima do valor configurado e registro de uso (Hub de IA › Uso e custos).
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFile } from "node:fs/promises";
@@ -82,7 +82,7 @@ type AskOut<T> = Asked | { needsConfirm: false; result: T; provider: string };
 
 async function ask<T>(who: Who, project: Types.ObjectId, what: string, prompt: YtPrompt, parse: (raw: string) => T, confirmed: boolean, images: TextImage[] = []): Promise<AskOut<T>> {
   const est = await estimateFor(who.org, "texto", () => ({ inTokens: tokensOf(prompt.system + prompt.user) + images.length * 1600, outTokens: prompt.maxTokens }));
-  if (!est) throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada. Cadastre em Estúdio › Chaves de IA, ou escreva o texto à mão no campo.", 400, "chave");
+  if (!est) throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada. Cadastre em Hub de IA › Chaves de IA, ou escreva o texto à mão no campo.", 400, "chave");
   const budget = await checkBudget(who.org, est.usd, confirmed);
   if (budget.needsConfirm) return { needsConfirm: true, message: budget.message, estimateUsd: budget.estimateUsd, estimateBrl: budget.estimateBrl };
   const { result, cred } = await runChain({ org: who.org, purpose: "texto", what, project, by: who.name, timeoutMs: prompt.maxTokens > 4000 ? 240_000 : 120_000 }, async (c, signal, meter) => {

@@ -1,13 +1,12 @@
 "use client";
-/* eslint-disable react-hooks/set-state-in-effect -- carga inicial */
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { fieldCls, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
 import KeysManager, { type KeyT, type KeysApi } from "./KeysManager";
-import { Card, Field, Notice, fmtUsd } from "./shared";
+import { Card, Field, Notice, fmtUsd } from "@/components/studio/shared";
 
-interface OrgState { keys: KeyT[]; chains: Record<string, string[]>; house: Record<string, string[]>; useHouse: boolean; canManage: boolean }
+export interface OrgState { keys: KeyT[]; chains: Record<string, string[]>; house: Record<string, string[]>; useHouse: boolean; canManage: boolean }
 interface AdminState {
   settings: { capUsd: number; confirmAboveUsd: number };
   chains: Record<string, string[]>;
@@ -17,16 +16,7 @@ interface AdminState {
 
 // Chaves de IA do cliente e, para o administrador da plataforma (fora do "entrar como"), as
 // chaves da casa, o teto padrão e o teto de cada cliente.
-export default function KeysTab({ isAdmin }: { isAdmin: boolean }) {
-  const [st, setSt] = useState<OrgState | null>(null);
-  const [error, setError] = useState("");
-  const load = useCallback(async () => {
-    const r = await send<OrgState>("GET", "/api/estudio/chaves");
-    if (r.ok) setSt(r.data);
-    else setError(r.error);
-  }, []);
-  useEffect(() => { load(); }, [load]);
-
+export default function KeysTab({ isAdmin, st, error, load, addText }: { isAdmin: boolean; st: OrgState | null; error: string; load: () => Promise<void>; addText: number }) {
   const api: KeysApi = {
     save: async (body) => { const r = await send("PUT", "/api/estudio/chaves", body); if (r.ok) await load(); return r; },
     remove: async (service) => { const r = await send("DELETE", `/api/estudio/chaves?service=${service}`); await load(); return r; },
@@ -38,7 +28,7 @@ export default function KeysTab({ isAdmin }: { isAdmin: boolean }) {
   if (!st) return <p className="text-sm text-gray-400 py-10 text-center">Carregando…</p>;
   return (
     <div className="space-y-6">
-      <KeysManager keys={st.keys} chains={st.chains} canManage={st.canManage} api={api} house={st.house} />
+      <KeysManager keys={st.keys} chains={st.chains} canManage={st.canManage} api={api} house={st.house} addText={addText} />
       {isAdmin && <AdminStudio />}
     </div>
   );

@@ -21,7 +21,7 @@ export const POST = route("admin", async ({ body, session, req }) => {
   if (!provider) throw new FriendlyError("Escolha o provedor (azure ou google).", 400, "provider");
   const house: any = await HouseCredential.findOne({ service: PROVIDERS[provider].service, active: true }).lean();
   const cred = house ? toCred(house, "voz", true) : null;
-  if (!cred) throw new FriendlyError(`Cadastre a chave da casa do ${PROVIDERS[provider].label} (Admin › Estúdio) antes de gerar as prévias.`, 400, "chave");
+  if (!cred) throw new FriendlyError(`Cadastre a chave da casa do ${PROVIDERS[provider].label} (Hub de IA › Chaves de IA, parte Plataforma) antes de gerar as prévias.`, 400, "chave");
   const locale = (CLOUD_LOCALES as readonly string[]).includes(b.locale) ? b.locale : undefined;
   const ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 200) : undefined;
   const r = await regeneratePreviews(provider, cred, { force: b.force === true, locale, ids });

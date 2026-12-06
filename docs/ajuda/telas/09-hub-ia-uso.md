@@ -1,11 +1,11 @@
 ---
-id: estudio-uso
-area: estudio
-titulo: Estúdio: uso e custos
+id: hub-ia-uso
+area: hub-ia
+titulo: Hub de IA: uso e custos
 resumo: Quanto a IA gastou no mês e o teto da conta.
 artigo: chaves-e-integracoes
-ordem: 17
-url: /?view=estudio&aba=uso&project={projeto}
+ordem: 9
+url: /?view=hub-ia&aba=uso&project={projeto}
 alvos: id:aba-uso | t:Este mês
 ---
 1. **Uso e custos**: o gasto por provedor e por tipo.

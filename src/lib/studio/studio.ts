@@ -66,7 +66,7 @@ export async function generateScript(who: Who, projectId: Types.ObjectId, kind: 
 
   const p0 = build();
   const est = await estimateFor(who.org, "texto", () => ({ inTokens: tokensOf(p0.system + p0.user), outTokens: p0.maxTokens }));
-  if (!est) throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada. Cadastre em Estúdio › Chaves de IA, ou escreva o roteiro à mão.", 400, "chave");
+  if (!est) throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada. Cadastre em Hub de IA › Chaves de IA, ou escreva o roteiro à mão.", 400, "chave");
   const budget = await checkBudget(who.org, est.usd, confirmed);
   if (budget.needsConfirm) return { needsConfirm: true, check: budget };
 
@@ -177,20 +177,20 @@ export async function planReel(org: Org, projectId: Types.ObjectId, kind: "reel_
   if (input.voz) {
     const chars = script.cenas.reduce((n, c) => n + c.narracao.length, 0);
     const e = await estimateFor(org, "voz", () => ({ chars }));
-    if (!e) throw new FriendlyError("Nenhuma chave de IA para voz está cadastrada. Cadastre em Estúdio › Chaves de IA, ou gere sem voz (só legenda).", 400, "chave");
+    if (!e) throw new FriendlyError("Nenhuma chave de IA para voz está cadastrada. Cadastre em Hub de IA › Chaves de IA, ou gere sem voz (só legenda).", 400, "chave");
     lines.push({ what: `Narração (${chars} caracteres)`, usd: e.usd, provider: label(e) });
   }
   const durations = script.cenas.map((c) => sceneSeconds(c.narracao, input.voz && c.narracao ? speechSeconds(c.narracao) : null));
   if (kind === "reel_ia") {
     let secs = 0;
     const e = await estimateFor(org, "video", (spec) => ({ seconds: (secs = durations.reduce((n, d) => n + clipSeconds(spec, d), 0)) }));
-    if (!e) throw new FriendlyError("Nenhuma chave de IA para vídeo está cadastrada. Cadastre em Estúdio › Chaves de IA.", 400, "chave");
+    if (!e) throw new FriendlyError("Nenhuma chave de IA para vídeo está cadastrada. Cadastre em Hub de IA › Chaves de IA.", 400, "chave");
     lines.push({ what: `${script.cenas.length} cenas de vídeo (${secs} s gerados)`, usd: e.usd, provider: label(e) });
   } else if (input.imagensIA) {
     const images = script.cenas.filter((c) => c.prompt_visual && !c.imagem).length;
     if (images) {
       const e = await estimateFor(org, "imagem", () => ({ images }));
-      if (!e) throw new FriendlyError("Nenhuma chave de IA para imagem está cadastrada. Cadastre em Estúdio › Chaves de IA, ou envie as suas imagens.", 400, "chave");
+      if (!e) throw new FriendlyError("Nenhuma chave de IA para imagem está cadastrada. Cadastre em Hub de IA › Chaves de IA, ou envie as suas imagens.", 400, "chave");
       lines.push({ what: `${images} imagens de fundo`, usd: e.usd, provider: label(e) });
     }
   }

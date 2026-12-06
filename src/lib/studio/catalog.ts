@@ -1,4 +1,4 @@
-// CATÁLOGO DE PROVEDORES DE IA DO ESTÚDIO (arquivo puro: serve ao servidor e à tela).
+// CATÁLOGO DE PROVEDORES DE IA (arquivo puro: serve ao servidor e à tela).
 // Modelos e preços lidos na documentação oficial em 12/10/2026 (tabela completa, fontes e o
 // que NÃO foi confirmado em docs/estudio-provedores.md). O custo que o sistema mostra é
 // ESTIMADO por esta tabela; o valor de verdade é o do extrato de cada provedor.
@@ -6,7 +6,7 @@
 export const PRICES_CHECKED = "12/10/2026";
 
 export const PURPOSES = {
-  texto: { label: "Texto", hint: "roteiro do carrossel e do Reel, sugestão de temas" },
+  texto: { label: "Texto", hint: "roteiros do Estúdio e etapas do YouTube" },
   voz: { label: "Voz", hint: "narração do Reel em português" },
   imagem: { label: "Imagem", hint: "imagem de fundo das cenas do Reel" },
   video: { label: "Vídeo", hint: "cenas de vídeo geradas por IA" },

@@ -66,7 +66,7 @@ export const attemptText = (a: Attempt) => `${SERVICES[a.service]?.label || a.se
 export async function runChain<T>(ctx: ChainCtx, call: (cred: Cred, signal: AbortSignal, meter: Meter) => Promise<T>): Promise<{ result: T; cred: Cred; attempts: Attempt[] }> {
   const creds = await resolveChain(ctx.org, ctx.purpose);
   const label = PURPOSES[ctx.purpose].label.toLowerCase();
-  if (!creds.length) throw new FriendlyError(`Nenhuma chave de IA para ${label} está cadastrada. Cadastre em Estúdio › Chaves de IA.`, 400, "chave");
+  if (!creds.length) throw new FriendlyError(`Nenhuma chave de IA para ${label} está cadastrada. Cadastre em Hub de IA › Chaves de IA.`, 400, "chave");
   const attempts: Attempt[] = [];
   for (const cred of creds) {
     await assertUnderCap(ctx.org);

@@ -33,6 +33,7 @@ import {
   Contact as ContactIcon,
   KanbanSquare,
   SquarePlay,
+  BrainCircuit,
 } from "lucide-react";
 import AdminClients from "@/components/admin/AdminClients";
 import Onboarding from "@/components/Onboarding";
@@ -45,6 +46,10 @@ import ApprovalQueue from "@/components/posts/ApprovalQueue";
 import PostDetail from "@/components/posts/PostDetail";
 import PostForm from "@/components/posts/PostForm";
 import StudioPanel from "@/components/studio/StudioPanel";
+import HubPanel from "@/components/hub/HubPanel";
+import { HubNav } from "@/components/hub/HubLink";
+import { type HubTab, isOldHubLink } from "@/lib/hub-ia";
+import type { CarouselScript } from "@/lib/studio/script";
 import HelpPanel from "@/components/help/HelpPanel";
 import HelpPopup, { type HelpTarget } from "@/components/help/HelpPopup";
 import { screenFor } from "@/lib/help/map";
@@ -68,8 +73,8 @@ interface Project {
 type Post = PostT;
 
 type SocialAccount = PublicAccount;
-type View = "calendar" | "list" | "aprovacoes" | "instagram" | "estudio" | "youtube" | "trafego" | "concorrentes" | "automacoes" | "crm" | "contatos" | "clientes" | "conta" | "ajuda";
-const VIEW_TITLE: Record<string, string> = { estudio: "Estúdio", youtube: "YouTube", trafego: "Tráfego", concorrentes: "Concorrentes", automacoes: "Automações", crm: "CRM", contatos: "Contatos", instagram: "Instagram", clientes: "Clientes", conta: "Minha conta", aprovacoes: "Aprovações", ajuda: "Ajuda" };
+type View = "calendar" | "list" | "aprovacoes" | "instagram" | "hub-ia" | "estudio" | "youtube" | "trafego" | "concorrentes" | "automacoes" | "crm" | "contatos" | "clientes" | "conta" | "ajuda";
+const VIEW_TITLE: Record<string, string> = { "hub-ia": "Hub de IA", estudio: "Estúdio", youtube: "YouTube", trafego: "Tráfego", concorrentes: "Concorrentes", automacoes: "Automações", crm: "CRM", contatos: "Contatos", instagram: "Instagram", clientes: "Clientes", conta: "Minha conta", aprovacoes: "Aprovações", ajuda: "Ajuda" };
 
 const PLATFORM_FIELDS: Record<string, { label: string; fields: { key: string; label: string; secret?: boolean }[] }> = {
   instagram: {
@@ -188,12 +193,14 @@ export default function Home() {
   const [formApiService, setFormApiService] = useState("");
   const [helpTarget, setHelpTarget] = useState<HelpTarget | null>(null);
   const [helpPageKey, setHelpPageKey] = useState(0);
+  const [carousel, setCarousel] = useState<CarouselScript | null>(null); // roteiro do Estúdio: não se perde ao ir ao Hub de IA e voltar
 
   // A visão e o projeto ficam no link (dá para favoritar /?view=instagram&project=...).
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const v = p.get("view");
-    if (v === "instagram" || v === "estudio" || v === "youtube" || v === "trafego" || v === "concorrentes" || v === "automacoes" || v === "crm" || v === "contatos" || v === "list" || v === "clientes" || v === "conta" || v === "aprovacoes" || v === "ajuda") setViewState(v);
+    if (isOldHubLink(v, p.get("aba"))) { setUrl("view", "hub-ia"); setViewState("hub-ia"); }
+    else if (v === "instagram" || v === "hub-ia" || v === "estudio" || v === "youtube" || v === "trafego" || v === "concorrentes" || v === "automacoes" || v === "crm" || v === "contatos" || v === "list" || v === "clientes" || v === "conta" || v === "aprovacoes" || v === "ajuda") setViewState(v);
     // Volta do login pelo Instagram: o resultado vem no link e sai dele depois de lido.
     const igOk = p.get("ig_ok");
     const igErro = p.get("ig_erro");
@@ -219,8 +226,14 @@ export default function Home() {
     window.history.replaceState(null, "", url);
   }
   function setView(v: View) {
+    // as abas do Hub não podem sobrar no link de outra tela (view=estudio&aba=uso voltaria para o Hub)
+    if (v !== view && (v === "hub-ia" || view === "hub-ia")) setUrl("aba", null);
     setViewState(v);
     setUrl("view", v === "calendar" ? null : v);
+  }
+  function openHub(tab: HubTab) {
+    setView("hub-ia");
+    setUrl("aba", tab);
   }
   /** "?" de cada tela e de cada item do menu: abre a ajuda em POPUP por cima da tela (não sai do lugar).
    *  Sem argumento, é a tela atual (a visão e a aba do link; com Configurações aberta, a aba dela). */
@@ -660,6 +673,7 @@ export default function Home() {
   if (onboardingDue && !onboardingSticky && !onboardingClosed) setOnboardingSticky(true);
 
   return (
+    <HubNav.Provider value={openHub}>
     <div className="flex flex-col h-dvh overflow-hidden" style={varsStyle(me?.vars)}>
       {me?.impersonating && (
         <div className="shrink-0 flex items-center justify-center gap-3 px-3 py-1.5 bg-fuchsia-600 text-white text-sm" role="status" data-testid="impersonation-bar">
@@ -770,6 +784,17 @@ export default function Home() {
             <span>Instagram</span>
           </button>
             <MenuHelp label="Instagram" onClick={() => openHelp("instagram")} />
+          </div>
+          <div className="flex items-center gap-0.5">
+          <button
+            onClick={() => { setView("hub-ia"); setMenuOpen(false); }}
+            className={`flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${view === "hub-ia" ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800/50"}`}
+            data-testid="menu-hub-ia"
+          >
+            <BrainCircuit size={16} />
+            <span>Hub de IA</span>
+          </button>
+            <MenuHelp label="Hub de IA" onClick={() => openHelp("hub-ia-chaves")} />
           </div>
           <div className="flex items-center gap-0.5">
           <button
@@ -984,12 +1009,16 @@ export default function Home() {
           <AdminClients homeOrgId={me.impersonating ? "" : me.organization._id} />
         ) : view === "conta" && me ? (
           <TeamPanel me={me} onChanged={loadMe} />
+        ) : view === "hub-ia" && me ? (
+          <HubPanel isAdmin={me.isAdmin && !me.impersonating} />
         ) : view === "estudio" && me ? (
           <StudioPanel
             projects={projects}
             selectedProject={selectedProject}
             onSelectProject={selectProject}
-            isAdmin={me.isAdmin && !me.impersonating}
+            carousel={carousel}
+            setCarousel={setCarousel}
+            goKeys={() => openHub("chaves")}
             onDraft={() => refreshPosts()}
             onOpenPost={openPostById}
           />
@@ -1514,6 +1543,7 @@ export default function Home() {
       </div>
       <HelpPopup target={helpTarget} onClose={() => setHelpTarget(null)} onOpenAll={(a) => { setHelpTarget(null); openHelpPage(a); }} />
     </div>
+    </HubNav.Provider>
   );
 }
 

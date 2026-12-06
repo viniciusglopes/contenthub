@@ -21,7 +21,7 @@ const blank = (n: number, cta: string): ReelScript => ({ cenas: Array.from({ len
 // REEL COM CENAS: o vídeo segue um PADRÃO salvo (voz, cores, legenda, cortes, cenas, trilha) e o
 // roteiro vem de um tema (a IA escreve no padrão), de um pedido livre (a IA escreve e ajusta o
 // padrão; sem IA o texto vira o roteiro) ou da mão. Roda na fila e vira rascunho para aprovação.
-export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab }: { project: string; ai: Record<string, boolean>; jobs: JobT[]; onJobs: () => void; onOpenPost: (id: string) => void; goTab: (t: "padroes" | "biblioteca" | "chaves") => void }) {
+export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab, goKeys }: { project: string; ai: Record<string, boolean>; jobs: JobT[]; onJobs: () => void; onOpenPost: (id: string) => void; goTab: (t: "padroes" | "biblioteca") => void; goKeys: () => void }) {
   const [templates, setTemplates] = useState<TemplateT[] | null>(null);
   const [tid, setTid] = useState("");
   const [cats, setCats] = useState<{ name: string; count: number }[]>([]);
@@ -147,7 +147,7 @@ export default function CenasTab({ project, ai, jobs, onJobs, onOpenPost, goTab 
         <div className="flex flex-wrap items-center gap-3 mt-3">
           {(ai.texto || modo === "prompt") && <button type="button" className={primaryBtn} disabled={busy !== "" || texto.trim().length < 4} onClick={() => write(false)} data-testid="cenas-escrever">{modo === "prompt" && !ai.texto ? <Wand2 size={14} className="inline -mt-0.5 mr-1" /> : <Sparkles size={14} className="inline -mt-0.5 mr-1" />}{busy === "roteiro" ? "Escrevendo…" : modo === "prompt" && !ai.texto ? "Usar o meu texto como roteiro" : "Escrever o roteiro"}</button>}
           <button type="button" className={ai.texto || modo === "prompt" ? linkBtn : primaryBtn} onClick={() => take(blank(n, eff.ctaText))} data-testid="cenas-mao">Escrever à mão ({n} cenas)</button>
-          {!ai.texto && <span className="text-xs text-gray-500">Sem chave de IA para texto. <button type="button" className={linkBtn} onClick={() => goTab("chaves")}>Cadastrar</button></span>}
+          {!ai.texto && <span className="text-xs text-gray-500">Sem chave de IA para texto. <button type="button" className={linkBtn} onClick={goKeys}>Cadastrar</button></span>}
         </div>
         {confirm && <div className="mt-3"><Notice tone="warn" onClose={() => setConfirm(null)}>{confirm.message} <button type="button" className={`${ghostBtn} ml-2`} onClick={() => write(true)}>Confirmar e escrever</button></Notice></div>}
         {aiNote && <div className="mt-3" data-testid="cenas-nota"><Notice tone="info" onClose={() => setAiNote(null)}>{aiNote.text}</Notice></div>}

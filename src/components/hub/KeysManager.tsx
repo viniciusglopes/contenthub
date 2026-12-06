@@ -1,11 +1,12 @@
 "use client";
+/* eslint-disable react-hooks/set-state-in-effect -- o aviso do Hub abre o cadastro */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Plus } from "lucide-react";
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { type Result, fmtWhen } from "@/components/http";
 import { PRICES_CHECKED, PURPOSES, PURPOSE_KEYS, type ModelSpec, type Purpose, SERVICES } from "@/lib/studio/catalog";
-import { Card, Field, Notice, linkBtn } from "./shared";
+import { Card, Field, Notice, linkBtn } from "@/components/studio/shared";
 
 export interface KeyT { service: string; active: boolean; hasKey: boolean; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; lastTest: { at: string; ok: boolean; message: string } | null }
 export interface KeysApi {
@@ -22,7 +23,7 @@ interface Form { service: string; apiKey: string; purposes: string[]; models: Re
 
 // Chaves de IA: lista (1 linha por provedor), ordem de preferência por finalidade e um formulário
 // só, com UM botão Salvar. A chave nunca volta do servidor: o campo fica vazio na edição.
-export default function KeysManager({ keys, chains, canManage, api, house, houseScope }: { keys: KeyT[]; chains: Record<string, string[]>; canManage: boolean; api: KeysApi; house?: Record<string, string[]>; houseScope?: boolean }) {
+export default function KeysManager({ keys, chains, canManage, api, house, houseScope, addText = 0 }: { keys: KeyT[]; chains: Record<string, string[]>; canManage: boolean; api: KeysApi; house?: Record<string, string[]>; houseScope?: boolean; addText?: number }) {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
@@ -35,6 +36,17 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
     setError(null);
     setForm({ service, apiKey: "", purposes: k?.purposes ?? Object.keys(SERVICES[service]?.purposes || {}), models: { ...(k?.models || {}) }, extra: { ...(k?.extra || {}) }, active: k?.active ?? true, isNew });
   };
+  // "Cadastrar chave de texto" (aviso do Hub): provedor de texto ainda livre; se todos já têm chave, edita a que existe
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!addText) return;
+    const able = Object.keys(SERVICES).filter((s) => SERVICES[s].purposes.texto);
+    const service = able.find((s) => free.includes(s));
+    open(service || able[0], Boolean(service));
+    const t = setTimeout(() => { formRef.current?.scrollIntoView({ block: "center" }); formRef.current?.querySelector<HTMLInputElement>('[data-testid="campo-chave"]')?.focus(); }, 50);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique abre
+  }, [addText]);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
@@ -143,7 +155,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
         {!canManage && <p className="text-xs text-gray-500 mt-2">Só o dono da conta cadastra e testa chaves.</p>}
 
         {form && spec && (
-          <form onSubmit={submit} className="mt-3 border border-brand-500/30 rounded-xl p-4 space-y-3 bg-gray-800/40" data-testid="form-chave">
+          <form ref={formRef} onSubmit={submit} className="mt-3 border border-brand-500/30 rounded-xl p-4 space-y-3 bg-gray-800/40" data-testid="form-chave">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label="Provedor" hint={`chave em ${spec.site}`}>
                 <select className={fieldCls()} value={form.service} disabled={!form.isNew} onChange={(e) => open(e.target.value, true)}>

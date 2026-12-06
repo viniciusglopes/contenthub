@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
+import { HubText } from "@/components/hub/HubLink";
 import type { Result } from "@/components/http";
 
 export const fmtUsd = (v: number) => `US$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: v > 0 && v < 0.1 ? 4 : 2 })}`;
@@ -21,7 +22,7 @@ export function Notice({ tone = "info", children, onClose }: { tone?: "info" | "
   const cls = { info: "border-gray-700 bg-gray-800/60 text-gray-300", ok: "border-green-500/30 bg-green-500/10 text-green-200", warn: "border-amber-500/30 bg-amber-500/10 text-amber-100", bad: "border-red-500/30 bg-red-500/10 text-red-200" }[tone];
   return (
     <div className={`flex items-start gap-3 border rounded-lg px-3 py-2.5 text-sm ${cls}`} role={tone === "bad" ? "alert" : "status"}>
-      <div className="flex-1 min-w-0">{children}</div>
+      <div className="flex-1 min-w-0">{typeof children === "string" ? <HubText text={children} /> : children}</div>
       {onClose && <button type="button" onClick={onClose} aria-label="Fechar aviso" className="p-1 -m-1 opacity-70 hover:opacity-100 shrink-0"><X size={16} /></button>}
     </div>
   );

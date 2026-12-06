@@ -455,7 +455,7 @@ export async function cenasScript(who: { org: Org; name: string }, project: Type
   const { settings } = await resolveSettings(who.org, project, b.template, b.settings);
   const hasAi = (await resolveChain(who.org, "texto")).length > 0;
   if (!hasAi) {
-    if (modo === "tema") throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada: escreva o roteiro à mão, ou use o pedido livre (o seu texto vira o roteiro). Para a IA escrever, cadastre uma chave em Estúdio › Chaves de IA.", 400, "chave");
+    if (modo === "tema") throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada: escreva o roteiro à mão, ou use o pedido livre (o seu texto vira o roteiro). Para a IA escrever, cadastre uma chave em Hub de IA › Chaves de IA.", 400, "chave");
     const r = scriptFromText(texto, settings);
     return { needsConfirm: false, aiUsed: false, script: r.script, overrides: {}, applied: [], message: r.message };
   }
