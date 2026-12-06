@@ -99,6 +99,7 @@ export default function LoginPage() {
             </p>
           )}
         </div>
+        <a href="/privacidade" className="block text-xs text-gray-500 hover:text-gray-300 underline underline-offset-2">Política de Privacidade</a>
       </form>
     </main>
   );

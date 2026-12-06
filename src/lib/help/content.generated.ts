@@ -93,7 +93,7 @@ export const ARTICLES: Article[] = [
       "api",
       "concorrentes"
     ],
-    "body": "# YouTube\n\nO ContentHub usa o YouTube para ler canais públicos de **concorrentes** (inscritos, vídeos e visualizações). Não publica no YouTube.\n\n## Já funciona sem você fazer nada?\n\nSe a plataforma tem a chave da casa, sim. Na lista de [Primeiros passos](artigo:primeiros-passos) o passo YouTube aparece como **feito**.\n\n## Criar uma chave própria (opcional)\n\n:::fora Console do Google Cloud\nlink: https://console.cloud.google.com/apis/credentials\ncaminho: Crie ou escolha um projeto, no alto > No menu, abra **APIs e serviços** > Em **Biblioteca**, procure **YouTube Data API v3** e clique em **Ativar** > Volte e clique em **Credenciais** > Clique em **Criar credenciais** e depois em **Chave de API** > Copie a chave\ncopie: a chave, que começa com **AIza**\ncole: **Configurações** › **APIs de Produção** › **Adicionar API** › **YouTube Data API (concorrentes)**\ndesenho: google-cloud-chave\n:::\n\n**O que você deve ver:** uma chave que começa com **AIza**.\n\nO limite gratuito padrão é de **10.000 unidades por dia**; ler um canal custa poucas unidades. O Google avisa que esses números podem mudar.\n\nFontes oficiais: [Primeiros passos da API do YouTube](https://developers.google.com/youtube/v3/getting-started) e [Criar chave de API](https://support.google.com/googleapi/answer/6158862)\n\n## Onde colar\n\nNo ContentHub: **Configurações**, aba **APIs de Produção**, **Adicionar API**, escolha **YouTube Data API (concorrentes)**, cole a chave e salve. A sua chave passa a valer no lugar da chave da plataforma."
+    "body": "# YouTube\n\nO ContentHub usa o YouTube para ler canais públicos de **concorrentes** (inscritos, vídeos e visualizações). Para ligar o **seu** canal, veja [YouTube: ligar o seu canal](artigo:youtube-conectar): não precisa desta chave.\n\n## Já funciona sem você fazer nada?\n\nSe a plataforma tem a chave da casa, sim. Na lista de [Primeiros passos](artigo:primeiros-passos) o passo YouTube aparece como **feito**.\n\n## Criar uma chave própria (opcional)\n\n:::fora Console do Google Cloud\nlink: https://console.cloud.google.com/apis/credentials\ncaminho: Crie ou escolha um projeto, no alto > No menu, abra **APIs e serviços** > Em **Biblioteca**, procure **YouTube Data API v3** e clique em **Ativar** > Volte e clique em **Credenciais** > Clique em **Criar credenciais** e depois em **Chave de API** > Copie a chave\ncopie: a chave, que começa com **AIza**\ncole: **Configurações** › **APIs de Produção** › **Adicionar API** › **YouTube Data API (concorrentes)**\ndesenho: google-cloud-chave\n:::\n\n**O que você deve ver:** uma chave que começa com **AIza**.\n\nO limite gratuito padrão é de **10.000 unidades por dia**; ler um canal custa poucas unidades. O Google avisa que esses números podem mudar.\n\nFontes oficiais: [Primeiros passos da API do YouTube](https://developers.google.com/youtube/v3/getting-started) e [Criar chave de API](https://support.google.com/googleapi/answer/6158862)\n\n## Onde colar\n\nNo ContentHub: **Configurações**, aba **APIs de Produção**, **Adicionar API**, escolha **YouTube Data API (concorrentes)**, cole a chave e salve. A sua chave passa a valer no lugar da chave da plataforma."
   },
   {
     "id": "tiktok",
@@ -589,7 +589,25 @@ export const ARTICLES: Article[] = [
       "calendário",
       "monetização"
     ],
-    "body": "# YouTube: planejar e produzir um canal\n\nNo menu, clique em **YouTube**, escolha o projeto e clique em **Começar**. A tela tem duas abas: **Ficha do canal** e **Calendário e vídeos**.\n\n## Ficha do canal (semana 1)\n\n1. **Nota do nicho**: escreva o nicho com assunto e público (ex.: mistérios da aviação comercial para quem viaja) e clique em **Avaliar nicho**. Avalie até 3 nichos: eles aparecem lado a lado com a nota de 1 a 10 em 5 fatores, o total de 0 a 50, o veredito, o maior risco e o ângulo. Clique em **Escolher este** no que você aguenta produzir por 6 meses.\n2. **Concorrente**: com a chave do YouTube, digite o @ do maior canal do nicho e clique em **Buscar os 10 mais vistos**. Sem a chave, clique em colar a lista, escreva um vídeo por linha (título | visualizações | duração | publicado) e envie as thumbnails na mesma ordem. Depois clique em **Analisar concorrente**: sai a fórmula de título, a estratégia de thumbnail e a lacuna.\n3. **Identidade**: nome, posicionamento, tom de voz, espectador-alvo e a série recorrente.\n4. **Palavras-chave**: 5 principais, cauda longa, perguntas e subtemas.\n5. **Ritmo e calendário**: vídeos por semana, dias, narração e regras. **Gerar calendário de 30 dias** cria um cartão para cada vídeo.\n\nTudo que a IA escreve pode ser editado. Use **Salvar** na barra de baixo. Cada texto guarda o histórico das versões anteriores.\n\n> **Buscas mensais e CPM são ESTIMATIVA:** a IA não tem o volume de busca do YouTube. Confira as palavras no Google Trends (Brasil, pesquisa do YouTube, 12 meses).\n\n## Calendário e vídeos (semanas 2 a 4)\n\n1. Clique num cartão para abrir o vídeo.\n2. **Títulos**: 10 títulos na mistura do método. Escolha um.\n3. **Gancho**: os primeiros 60 segundos em 4 blocos.\n4. **Roteiro**: a narração em 4 fases, cerca de 11 minutos. O gancho vira a Fase 1.\n5. **Thumbnail**: o briefing com fundo, texto, emoção, cores e variações A/B.\n6. **Checklist**: as 8 perguntas de monetização. **Marcar como pronto** só libera com as 8 marcadas e o roteiro escrito.\n\nA ficha do canal entra sozinha em todo pedido à IA. Você nunca precisa colar.\n\n## Custos\n\nA IA usa as chaves de texto do **Hub de IA** (aba Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.\n\n## Ainda não disponível\n\nNarração, edição, upload e os números do Studio (prompt 10) ficam para as próximas etapas."
+    "body": "# YouTube: planejar e produzir um canal\n\nNo menu, clique em **YouTube**, escolha o projeto e clique em **Começar**. A tela tem três abas: **Ficha do canal**, **Calendário e vídeos** e **Canal conectado**.\n\n## Ficha do canal (semana 1)\n\n1. **Nota do nicho**: escreva o nicho com assunto e público (ex.: mistérios da aviação comercial para quem viaja) e clique em **Avaliar nicho**. Avalie até 3 nichos: eles aparecem lado a lado com a nota de 1 a 10 em 5 fatores, o total de 0 a 50, o veredito, o maior risco e o ângulo. Clique em **Escolher este** no que você aguenta produzir por 6 meses.\n2. **Concorrente**: com a chave do YouTube, digite o @ do maior canal do nicho e clique em **Buscar os 10 mais vistos**. Sem a chave, clique em colar a lista, escreva um vídeo por linha (título | visualizações | duração | publicado) e envie as thumbnails na mesma ordem. Depois clique em **Analisar concorrente**: sai a fórmula de título, a estratégia de thumbnail e a lacuna.\n3. **Identidade**: nome, posicionamento, tom de voz, espectador-alvo e a série recorrente.\n4. **Palavras-chave**: 5 principais, cauda longa, perguntas e subtemas.\n5. **Ritmo e calendário**: vídeos por semana, dias, narração e regras. **Gerar calendário de 30 dias** cria um cartão para cada vídeo.\n\nTudo que a IA escreve pode ser editado. Use **Salvar** na barra de baixo. Cada texto guarda o histórico das versões anteriores.\n\n> **Buscas mensais e CPM são ESTIMATIVA:** a IA não tem o volume de busca do YouTube. Confira as palavras no Google Trends (Brasil, pesquisa do YouTube, 12 meses).\n\n## Calendário e vídeos (semanas 2 a 4)\n\n1. Clique num cartão para abrir o vídeo.\n2. **Títulos**: 10 títulos na mistura do método. Escolha um.\n3. **Gancho**: os primeiros 60 segundos em 4 blocos.\n4. **Roteiro**: a narração em 4 fases, cerca de 11 minutos. O gancho vira a Fase 1.\n5. **Thumbnail**: o briefing com fundo, texto, emoção, cores e variações A/B.\n6. **Checklist**: as 8 perguntas de monetização. **Marcar como pronto** só libera com as 8 marcadas e o roteiro escrito.\n\nA ficha do canal entra sozinha em todo pedido à IA. Você nunca precisa colar.\n\n## Custos\n\nA IA usa as chaves de texto do **Hub de IA** (aba Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.\n\n## Canal conectado\n\nLigue o seu canal do YouTube para ver os números e enviar vídeos prontos: [YouTube: ligar o seu canal](artigo:youtube-conectar).\n\n## Ainda não disponível\n\nNarração, edição e a análise dos números por IA (prompt 10) ficam para as próximas etapas."
+  },
+  {
+    "id": "youtube-conectar",
+    "title": "YouTube: ligar o seu canal",
+    "summary": "Conectar com o Google, escolher o canal certo, ver os números, enviar um vídeo e desconectar.",
+    "order": 33,
+    "admin": false,
+    "tags": [
+      "youtube",
+      "google",
+      "conectar",
+      "canal",
+      "canal de marca",
+      "enviar vídeo",
+      "desconectar",
+      "permissão"
+    ],
+    "body": "# YouTube: ligar o seu canal\n\nSó o **dono da conta** conecta. Cada projeto tem um canal. A sua senha só é digitada no site do Google: o ContentHub nunca pede nem vê a sua senha.\n\n## Conectar\n\n1. No menu, clique em **YouTube**, escolha o projeto e abra a aba **Canal conectado**.\n2. Marque o aceite e clique em **Conectar com Google**.\n3. No Google, entre com o e-mail que você usa para cuidar do canal.\n4. Se aparecer uma lista de canais, escolha o certo. Canal de marca aparece com o nome da marca.\n5. Se aparecer o aviso de app não verificado, clique em **Avançado** e em **Acessar ContentHub**. Só continue se você começou pela tela do ContentHub.\n6. Marque as três permissões e clique em **Continuar**.\n7. De volta ao ContentHub, confira nome e foto e clique em **Sim, ligar este canal**.\n\n**O que você deve ver:** o nome do canal com o selo **Conectado** e os números.\n\n> Se a tela disser **ainda não disponível**, a ligação não foi liberada para a sua conta. Fale com o suporte.\n\n## Números\n\nInscritos, visualizações e vídeos públicos; nos últimos 28 dias, tempo assistido, retenção e inscritos ganhos; e a lista dos últimos vídeos. Use **Atualizar números** (uma vez a cada 10 minutos). O CTR da thumbnail fica no YouTube Studio.\n\n## Enviar um vídeo\n\n1. Em **Calendário e vídeos**, abra um cartão **Pronto** e clique na aba **Enviar ao YouTube**.\n2. Escolha o arquivo da biblioteca ou clique em **Enviar arquivo** (MP4 ou MOV até 1 GB).\n3. Confira título, descrição e tags.\n4. Responda se o vídeo é feito para crianças e se tem conteúdo alterado ou sintético.\n5. Confirme e clique em **Enviar como privado**.\n\nO vídeo sobe **privado**: só você vê. O ContentHub não publica nem agenda. Para publicar, abra o vídeo no YouTube Studio e mude a visibilidade. Pode fechar a tela: o envio continua e, se a conexão cair, retoma de onde parou.\n\n> Canal sem telefone confirmado no YouTube só aceita vídeos de até 15 minutos. [Confirmar a conta](https://support.google.com/youtube/answer/171664)\n\n## Trocar ou desconectar\n\n- **Trocar de canal**: clique em **Desconectar**, depois em **Conectar com Google** e escolha o outro.\n- **Desconectar aqui**: o acesso acaba no Google e os dados do canal são apagados do ContentHub. Os vídeos continuam no YouTube.\n- **Desconectar no Google**: abra myaccount.google.com/permissions, escolha ContentHub e remova o acesso.\n\n## Se algo der errado\n\n- **Escolhi o canal errado**: na confirmação, clique em **Não é este**. Se já ligou, desconecte e conecte de novo.\n- **Não tenho canal**: crie em youtube.com/create_channel com a sua conta Google e volte.\n- **Meu canal não aparece**: entre com outro e-mail. Canal de marca só aparece para dono ou administrador dele.\n- **Conexão caída**: clique em **Reconectar com Google**."
   },
   {
     "id": "admin-clientes",
@@ -604,7 +622,7 @@ export const ARTICLES: Article[] = [
       "publicação",
       "teto"
     ],
-    "body": "# Clientes (administrador)\n\n## Criar cliente\n\n1. No menu, clique em **Clientes** e em **Novo cliente**.\n2. Preencha o nome e salve.\n3. Gere o **link de convite para o dono** e mande para ele. O link vale 7 dias e funciona uma vez.\n\n## Entrar como cliente\n\nUse **entrar como** para ver a tela do cliente. Uma faixa avisa que você está vendo como ele; tudo fica registrado.\n\n## Chaves por cliente (desligadas por padrão)\n\n- **Publicação automática no Instagram**: só funciona se a chave geral da plataforma também estiver ligada.\n- **Responder comentários pelo ContentHub**.\n- **Ações em anúncios** (Tráfego).\n- **Teto de IA do mês** e imagem/vídeo de IA em setor regulado.\n\n## Chaves da casa\n\nYouTube e Pexels da plataforma são cadastrados pela rota de integrações do administrador (`/api/admin/integracoes`, ações `youtube` e `pexels`). As chaves de IA da casa ficam em `/api/admin/estudio`. Nenhuma chave volta para a tela depois de salva."
+    "body": "# Clientes (administrador)\n\n## Criar cliente\n\n1. No menu, clique em **Clientes** e em **Novo cliente**.\n2. Preencha o nome e salve.\n3. Gere o **link de convite para o dono** e mande para ele. O link vale 7 dias e funciona uma vez.\n\n## Entrar como cliente\n\nUse **entrar como** para ver a tela do cliente. Uma faixa avisa que você está vendo como ele; tudo fica registrado.\n\n## Chaves por cliente (desligadas por padrão)\n\n- **Publicação automática no Instagram**: só funciona se a chave geral da plataforma também estiver ligada.\n- **Responder comentários pelo ContentHub**.\n- **Ações em anúncios** (Tráfego).\n- **Ligar o canal do YouTube com o Google**: veja [Admin: ligar canais do YouTube](artigo:admin-youtube-google).\n- **Teto de IA do mês** e imagem/vídeo de IA em setor regulado.\n\n## Chaves da casa\n\nYouTube e Pexels da plataforma são cadastrados pela rota de integrações do administrador (`/api/admin/integracoes`, ações `youtube` e `pexels`). As chaves de IA da casa ficam em `/api/admin/estudio`. Nenhuma chave volta para a tela depois de salva."
   },
   {
     "id": "admin-ofertas",
@@ -621,6 +639,23 @@ export const ARTICLES: Article[] = [
       "selo"
     ],
     "body": "# Módulo Ofertas (administrador)\n\n## Ligar para um cliente\n\n1. Em **Clientes**, abra o cliente.\n2. Marque **Módulo Ofertas (lista da casa)** e salve.\n\n**O que você deve ver:** o cliente passa a ter a lista **Lista da casa** em Concorrentes › Ofertas, o contador de novas do dia e o relatório mensal. Desligado é o padrão.\n\n## Cuidar da lista da casa\n\n1. Em **Concorrentes › Ofertas › Lista da casa**, clique em **Adicionar à lista da casa**.\n2. Preencha como uma oferta comum. Oferta adicionada hoje aparece como **nova hoje** para os clientes.\n3. Para tirar, use a lixeira: a oferta é **arquivada** (some para os clientes, o histórico fica e dá para voltar editando).\n\n## Token da Biblioteca de Anúncios (da casa)\n\n1. Clique em **Configurar módulo**.\n2. Cole o token de usuário de um app da Meta e clique em **Salvar token**, depois em **Testar**.\n\nAntes, a pessoa dona do token precisa:\n\n- confirmar identidade e localização em facebook.com/ID (a Meta leva alguns dias);\n- aceitar os termos da API em facebook.com/ads/library/api.\n\nA página de referência da Meta (developers.facebook.com/docs/graph-api/reference/ads_archive) não fala em análise do app para essa API; isso ainda não foi conferido com um token de verdade. Token de curta duração vence em horas: gere um de longa duração.\n\n## Países e regras do selo\n\n- **Países**: padrão, os 27 da União Europeia. A env `OFFERS_AD_COUNTRIES` (ex.: `PT,ES,FR`) manda mais que a tela.\n- **Regras do selo**: lista em ordem; a primeira que bate vale. Campos: minCount, maxCount, minDelta7, maxDelta7, minDelta7Pct, maxDelta7Pct e tone. **Voltar ao padrão** desfaz.\n\n## Rotina diária\n\n`POST /api/ofertas/atualizar` com `Authorization: Bearer CRON_TOKEN` conta, uma vez por dia, as ofertas de contagem pela API de todos os clientes ativos e da lista da casa. Rodar duas vezes no mesmo dia só atualiza a foto do dia; contagem manual do dia não é sobrescrita."
+  },
+  {
+    "id": "admin-youtube-google",
+    "title": "Admin: ligar canais do YouTube",
+    "summary": "Criar o cliente OAuth no Google uma vez, cadastrar no ContentHub e liberar por conta.",
+    "order": 92,
+    "admin": true,
+    "tags": [
+      "admin",
+      "youtube",
+      "google",
+      "oauth",
+      "json",
+      "integrações",
+      "verificação"
+    ],
+    "body": "# Ligar canais do YouTube (administrador)\n\nVocê faz isto **uma vez**, no projeto que já existe: **contenthub-voz** (o mesmo da voz). Não crie outro projeto. O cliente final nunca vê o Google Cloud.\n\nEm **Branding**, preencha:\n\n- Nome do app: **ContentHub**.\n- Página inicial: https://contenthub.vinculodigital.com.br\n- Política de privacidade: https://contenthub.vinculodigital.com.br/privacidade\n- **Não envie logotipo por enquanto.**\n\n:::fora Console do Google Cloud\nlink: https://console.cloud.google.com/apis/library\ncaminho: Em **Biblioteca**, ative a **YouTube Data API v3** e a **YouTube Analytics API** > Em **Público-alvo**, deixe **Externo** e clique em **Publicar app** > Em **Clientes**, clique em **Criar cliente** > Tipo **Aplicativo da Web** > Cole a URI de redirecionamento, que está em Clientes › Integrações > Crie e baixe o **JSON**\ncopie: Todo o conteúdo do arquivo JSON\ncole: **Clientes** › **Integrações** › **Google: ligar canais do YouTube**\ndesenho: google-cloud-oauth\n:::\n\n## Cadastrar e liberar\n\n1. Em **Clientes**, abra a aba **Integrações**, cole o JSON e clique em **Salvar**. O segredo fica criptografado e não volta para a tela.\n2. **O que você deve ver:** \"O Google reconheceu o cliente, o segredo e a URI de retorno\".\n3. Na aba **Clientes**, abra a conta, marque **Ligar o canal do YouTube com o Google** e salve. Desligado é o padrão.\n\n## Limites\n\n- App em modo **Teste**: a conexão cai a cada 7 dias. Use **Publicar app**.\n- App sem verificação: aviso na tela do Google e no máximo **100 contas Google** no total.\n- Cota do projeto, somando todos os clientes: 100 envios de vídeo por dia e 10.000 unidades de leitura.\n- Trocar ou apagar o cliente OAuth só com todos os canais desconectados."
   }
 ];
 
@@ -1044,6 +1079,24 @@ export const SCREENS: Screen[] = [
     ]
   },
   {
+    "id": "youtube-conexao",
+    "area": "youtube",
+    "title": "YouTube: canal conectado",
+    "summary": "Ligar o canal do projeto com o Google e ver os números.",
+    "article": "youtube-conectar",
+    "order": 28,
+    "admin": false,
+    "image": "/ajuda/telas/youtube-conexao.webp",
+    "width": 1280,
+    "height": 800,
+    "steps": [
+      "**Canal conectado**: a aba do canal deste projeto.",
+      "**Aceite**: leia e marque para liberar o botão.",
+      "**Conectar com Google**: abre o site do Google. A senha só é digitada lá.",
+      "**Passo a passo**: cada tela que aparece e o que clicar. Depois de ligar, fica em Como funciona."
+    ]
+  },
+  {
     "id": "automacoes",
     "area": "automacoes",
     "title": "Automações do direct",
@@ -1349,6 +1402,24 @@ export const SCREENS: Screen[] = [
       "**Criar e gerar convite**: gera o link para o dono criar a senha (7 dias, uso único).",
       "**Buscar e filtrar**: ativos, inativos e aguardando o dono.",
       "**Entrar como**: ver a conta como o cliente vê (fica registrado)."
+    ]
+  },
+  {
+    "id": "clientes-integracoes",
+    "area": "clientes",
+    "title": "Integrações (administrador)",
+    "summary": "Cadastrar o cliente OAuth do Google que liga os canais do YouTube.",
+    "article": "admin-youtube-google",
+    "order": 91,
+    "admin": true,
+    "image": "/ajuda/telas/clientes-integracoes.webp",
+    "width": 1280,
+    "height": 800,
+    "steps": [
+      "**Integrações**: o que vale para a plataforma inteira.",
+      "**URI de redirecionamento**: copie e cole no cliente OAuth, no Google.",
+      "**JSON do cliente**: cole o conteúdo do arquivo baixado.",
+      "**Salvar**: confere no Google e guarda criptografado."
     ]
   }
 ];

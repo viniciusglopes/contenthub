@@ -11,4 +11,7 @@ export async function register() {
   // CRM: avisos dos formulários da Meta; só trabalha com CRM_LEAD_ADS_ENABLED=true.
   const { startLeadAdsLoop } = await import("@/lib/crm/leadads");
   startLeadAdsLoop();
+  // YouTube: retoma envios pedidos pela pessoa e confere as autorizações do Google. Nunca cria envio sozinho.
+  const { startYoutubeLoop } = await import("@/lib/google/uploads");
+  startYoutubeLoop();
 }

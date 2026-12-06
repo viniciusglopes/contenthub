@@ -342,11 +342,36 @@ export const DRAWINGS = [
       main: [{ h: "Credenciais" }, { btn: "+ Criar credenciais", n: 5, menu: ["Chave de API", "ID do cliente OAuth", "Conta de serviço"] }, { field: "Sua chave de API (começa com AIza)", value: "AIzaSy•••••••••••••••••••", copy: true, n: 6 }] }],
   },
   {
+    id: "google-cloud-oauth", place: "Console do Google Cloud", alt: "criar o cliente OAuth para ligar canais do YouTube", accent: C.g,
+    panels: [{ url: "console.cloud.google.com", brand: "Google Cloud",
+      side: [{ t: "APIs e serviços" }, { t: "Biblioteca", indent: true, n: 1 }, { t: "Google Auth Platform" }, { t: "Branding", indent: true }, { t: "Público-alvo", indent: true, n: 2 }, { t: "Clientes", indent: true, n: 3 }],
+      main: [{ h: "Criar cliente OAuth" }, { field: "Tipo de aplicativo", value: "Aplicativo da Web", w: 300, n: 4 }, { field: "URIs de redirecionamento autorizados", value: "https://contenthub.vinculodigital.com.br/api/youtube/conexao/callback", w: 500, n: 5 }, { btn: "Criar" }, { btn: "Fazer o download do JSON", ghost: true, n: 6 }] }],
+  },
+  {
     id: "pexels-api", place: "Pexels", alt: "pedir a chave da API", accent: "#05a081",
     panels: [{ url: "pexels.com/api", brand: "Pexels", top: { t: "Entrar", n: 1 },
       main: [{ h: "Pexels API" }, { p: 3 }, { btn: "Your API Key", n: 2 }, { field: "Your API Key", value: "••••••••••••••••••••••••", copy: true, n: 3 }] }],
   },
 ];
+
+// Guia "Como ligar o canal" (tela do YouTube): um cartão pequeno por passo, legível no celular. São esquemas
+// nossos, de propósito sem logotipo, sem cara de tela de login e sem campo de senha.
+const WARN = (x, y) => `<path d="M${x} ${y} l17 30 h-34 z" fill="#f59e0b"/><rect x="${x - 1.8}" y="${y + 10}" width="3.6" height="10" rx="1.8" fill="#fff"/><circle cx="${x}" cy="${y + 24}" r="2" fill="#fff"/>`;
+const pick = (y, name, sub, on, color) => `<rect x="40" y="${y}" width="280" height="46" rx="9" fill="${on ? "#fde8f1" : C.side}" stroke="${C.line}"/><circle cx="66" cy="${y + 23}" r="13" fill="${color}"/>${t(90, y + 20, name, { size: 14, bold: true })}${t(90, y + 36, sub, { size: 12, fill: C.soft })}${on ? ring(40, y, 280, 46, 9) : ""}`;
+const tick = (x, y) => `<rect x="${x}" y="${y}" width="18" height="18" rx="4" fill="${C.blue}"/><path d="M${x + 4} ${y + 9} l4 4 l6.5 -8" stroke="#fff" stroke-width="2.2" fill="none"/>`;
+const button = (x, y, w, s, on) => `<rect x="${x}" y="${y}" width="${w}" height="36" rx="8" fill="${on ? C.blue : "#fff"}" stroke="${on ? C.blue : C.line}"/>${t(x + w / 2, y + 23, s, { size: 14, bold: true, anchor: "middle", fill: on ? "#fff" : C.text })}`;
+export const GUIDE = [
+  { id: "youtube-1-conectar", alt: "marcar o aceite e clicar em Conectar com Google", body: tick(44, 66) + t(72, 80, "Li e aceito", { size: 14 }) + button(44, 106, 220, "Conectar com Google", true) + ring(44, 106, 220, 36, 8) },
+  { id: "youtube-2-conta", alt: "escolher a conta que cuida do canal", body: pick(58, "Outra conta", "e-mail que não cuida do canal", false, C.line) + pick(114, "Conta do canal", "e-mail que você usa no YouTube", true, C.mark) },
+  { id: "youtube-3-canal", alt: "escolher o canal, inclusive canal de marca", body: pick(58, "Seu nome", "canal pessoal", false, C.line) + pick(114, "Nome da marca", "canal de marca", true, C.mark) },
+  { id: "youtube-4-aviso", alt: "no aviso de app não verificado, abrir Avançado e acessar o ContentHub", body: WARN(62, 56) + t(92, 78, "App não verificado", { size: 15, bold: true }) + button(44, 100, 120, "Avançado", false) + ring(44, 100, 120, 36, 8) + t(44, 166, "Acessar ContentHub", { size: 14, bold: true, fill: C.blue }) + ring(38, 149, 152, 24, 6) },
+  { id: "youtube-5-permissoes", alt: "marcar as três permissões", body: ["Ver o canal", "Ver os relatórios", "Enviar vídeos"].map((s, i) => tick(52, 62 + i * 36) + t(82, 76 + i * 36, s, { size: 14 })).join("") + ring(40, 54, 220, 108, 8) },
+  { id: "youtube-6-confirmar", alt: "conferir nome e foto e confirmar o canal", body: `<circle cx="66" cy="84" r="22" fill="${C.mark}"/>` + t(102, 80, "Nome do seu canal", { size: 15, bold: true }) + t(102, 98, "@seucanal", { size: 13, fill: C.soft }) + button(44, 126, 210, "Sim, ligar este canal", true) + ring(44, 126, 210, 36, 8) },
+];
+export const guideSvg = (g, n) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" width="360" height="200" role="img" aria-label="${esc(`Desenho ilustrativo: ${g.alt}`)}">
+<rect width="360" height="200" fill="${C.bg}"/><rect x="20" y="40" width="320" height="148" rx="12" fill="${C.win}" stroke="${C.line}"/><rect x="186" y="10" width="154" height="20" rx="5" fill="#fef3c7" stroke="#f59e0b"/>${t(263, 24, "DESENHO ILUSTRATIVO", { size: 11, bold: true, fill: "#92400e", anchor: "middle" })}${g.body}${badge(34, 22, n)}
+</svg>
+`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   mkdirSync(outDir, { recursive: true });
@@ -357,4 +382,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     writeFileSync(path.join(outDir, `${d.id}.svg`), svg);
     console.log(`${d.id}.svg passos ${sorted.join(",")}`);
   }
+  GUIDE.forEach((g, i) => writeFileSync(path.join(outDir, `${g.id}.svg`), guideSvg(g, i + 1)));
 }

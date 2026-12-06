@@ -33,7 +33,8 @@ const SCREEN_BY_TAB: Record<string, Record<string, string>> = {
   automacoes: { lista: "automacoes", execucoes: "automacoes-execucoes" },
   crm: { funil: "crm-funil", lista: "crm-lista", tarefas: "crm-tarefas", relatorios: "crm-relatorios", rastreio: "crm-rastreio", entradas: "crm-entradas", funis: "crm-etapas" },
   configuracoes: { social: "config-redes", apis: "config-apis" },
-  youtube: { canal: "youtube-ficha", calendario: "youtube-calendario" },
+  youtube: { canal: "youtube-ficha", calendario: "youtube-calendario", conexao: "youtube-conexao" },
+  clientes: { integracoes: "clientes-integracoes" },
 };
 /** O guia de tela do "?" (a visão e a aba do link). */
 export function screenFor(view: string, tab?: string | null): string {

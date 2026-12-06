@@ -41,7 +41,9 @@ import { encrypt } from "@/lib/crypto";
 import { Automation, AutomationCounter, AutomationEvent, AutomationLedger, AutomationRun, Contact, TrackedLink } from "@/models/Automation";
 import { CaptureRate, ConsentLog, LeadAdsEvent, LeadAdsPage, LeadCapture, LeadEvent, LeadTask, Pipeline } from "@/models/Crm";
 import { DEFAULT_STAGES } from "@/lib/crm/pure";
+import Organization from "@/models/Organization";
 import { YtChannel, YtVideo } from "@/models/YouTube";
+import { YtConnection, YtPending, YtUpload } from "@/models/YtConnection";
 import { CapiLog, Sale, SalesIntegration, TrackEvent, TrackVisitor, TrackingSite } from "@/models/Tracking";
 import { type Call, call, cookieFor, makeOrg, makeUser, setCookieValue, setTestEnv } from "./helpers";
 
@@ -67,6 +69,7 @@ interface Side {
   site: any; siteSpare: any; projectFree: any; integ: any; integSpare: any;
   offer: any; offerSpare: any; favorite: any;
   ytChannel: any; ytChannelSpare: any; ytVideo: any; ytVideoSpare: any;
+  ytConn: any; ytPending: any; ytUpload: any;
 }
 interface World { A: Side; B: Side; admin: any; adminOrg: any; house: any }
 type Req = Omit<Call, "cookie"> & { expect?: number | number[]; cookie?: string };
@@ -604,6 +607,61 @@ const CASES: Record<string, Case> = {
     access: "org",
     attack: (t) => [{ method: "PUT", path: "/api/concorrentes/x", params: { id: String(t.competitor._id) }, body: { name: "Invadido" } }],
     own: (t) => ({ method: "PUT", path: "/api/concorrentes/x", params: { id: String(t.competitor._id) }, body: { notes: "ok" } }),
+  },
+  "GET /api/admin/integracoes/google": { access: "admin", why: "cliente OAuth do Google, da plataforma (o segredo nunca volta)" },
+  "PUT /api/admin/integracoes/google": { access: "admin", why: "cliente OAuth do Google, da plataforma" },
+  "POST /api/uploads/partes": {
+    access: "owner",
+    // a pasta é sempre a da sessão; o corpo aqui não é vídeo. O envio de verdade é provado em google-youtube.test.ts
+    attack: (t) => [{ method: "POST", path: `/api/uploads/partes?envio=..%2F${t.org._id}&de=0&total=2`, body: {}, expect: 400 }],
+    own: () => ({ method: "POST", path: `/api/uploads/partes?envio=${"e".repeat(32)}&de=0&total=2`, body: {}, expect: 415 }),
+  },
+  "GET /api/youtube/conexao": {
+    access: "org",
+    attack: (t) => [{ path: `/api/youtube/conexao?project=${t.project._id}` }],
+    own: (t) => ({ path: `/api/youtube/conexao?project=${t.project._id}` }),
+  },
+  "POST /api/youtube/conexao": {
+    access: "owner",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/conexao", body: { project: String(t.project._id), aceite: true } }],
+    own: (t) => ({ method: "POST", path: "/api/youtube/conexao", body: { project: String(t.project._id), aceite: true } }),
+  },
+  "DELETE /api/youtube/conexao": {
+    access: "owner",
+    attack: (t) => [{ method: "DELETE", path: `/api/youtube/conexao?project=${t.project._id}&so_aqui=1` }],
+    own: (t) => ({ method: "DELETE", path: `/api/youtube/conexao?project=${t.project._id}&so_aqui=1` }),
+  },
+  "GET /api/youtube/conexao/callback": {
+    access: "org",
+    // sem state válido volta para a tela com "estado" e nada é gravado (google-youtube.test.ts prova o resto)
+    attack: (t) => [{ path: `/api/youtube/conexao/callback?state=${t.ytPending._id}&code=x`, expect: 307 }],
+    own: () => ({ path: "/api/youtube/conexao/callback?error=access_denied", expect: 307 }),
+  },
+  "POST /api/youtube/conexao/confirmar": {
+    access: "owner",
+    attack: (t) => [true, false].map((aceitar) => ({ method: "POST", path: "/api/youtube/conexao/confirmar", body: { pendente: String(t.ytPending._id), aceitar } })),
+    // presa à sessão que começou: nem outra sessão do mesmo dono confirma (o caminho certo está em google-youtube.test.ts)
+    own: (t) => ({ method: "POST", path: "/api/youtube/conexao/confirmar", body: { pendente: String(t.ytPending._id), aceitar: false }, expect: 404 }),
+  },
+  "POST /api/youtube/conexao/numeros": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/conexao/numeros", body: { project: String(t.project._id) } }],
+    own: (t) => ({ method: "POST", path: "/api/youtube/conexao/numeros", body: { project: String(t.project._id) }, expect: 409 }),
+  },
+  "GET /api/youtube/envios": {
+    access: "org",
+    attack: (t) => [{ path: `/api/youtube/envios?video=${t.ytVideo._id}` }],
+    own: (t) => ({ path: `/api/youtube/envios?video=${t.ytVideo._id}` }),
+  },
+  "POST /api/youtube/envios": {
+    access: "owner",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/envios", body: { video: String(t.ytVideo._id), asset: String(t.asset._id), confirm: true } }],
+    own: (t) => ({ method: "POST", path: "/api/youtube/envios", body: { video: String(t.ytVideo._id) }, expect: 409 }),
+  },
+  "PUT /api/youtube/envios/[id]": {
+    access: "owner",
+    attack: (t) => ["cancelar", "continuar"].map((acao) => ({ method: "PUT", path: "/api/youtube/envios/x", params: { id: String(t.ytUpload._id) }, body: { acao } })),
+    own: (t) => ({ method: "PUT", path: "/api/youtube/envios/x", params: { id: String(t.ytUpload._id) }, body: { acao: "cancelar" } }),
   },
   "GET /api/youtube/canais": {
     access: "org",
@@ -1189,7 +1247,12 @@ async function seedSide(tag: "alfa" | "beta", label: string): Promise<Side> {
   const ytChannelSpare = await YtChannel.create({ organization: o, project: project._id, name: `Canal sobrando ${label}` });
   const ytVideo = await YtVideo.create({ organization: o, channel: ytChannel._id, project: project._id, workingTitle: `Vídeo secreto ${label}`, status: "roteiro", steps: { roteiro: { text: `roteiro-secreto-${tag}` } } });
   const ytVideoSpare = await YtVideo.create({ organization: o, channel: ytChannel._id, project: project._id, workingTitle: `Vídeo sobrando ${label}` });
-  return { site, siteSpare, projectFree, integ, integSpare, org, owner, member, project, post: p, account, other, cred, invite, inviteToken: token, asset, assetPath, comment, kit, job, logo, usage, adAccount, adSpare, competitor, competitorSpare, product, scene, template, cenasJob, automation, automationSpare, contact, contactSpare, run, link, pipeline, pipelineSpare, leadSpare, task, taskSpare, capture, captureSpare, page, pageSpare, leadDup, offer, offerSpare, favorite, ytChannel, ytChannelSpare, ytVideo, ytVideoSpare };
+  // YouTube ligado pelo Google: conexão caída (nenhum controle chama a rede), autorização pendente e envio na fila
+  await Organization.updateOne({ _id: o }, { $set: { youtubeConnectEnabled: true } });
+  const ytConn = await YtConnection.create({ organization: o, project: project._id, channelId: `UC-conexao-${tag}`, title: `Canal ligado ${label}`, handle: `@ligado${tag}`, status: "caida", refreshToken: encrypt(`renova-yt-${tag}`), downAt: new Date() });
+  const ytPending = await YtPending.create({ organization: o, project: project._id, user: owner._id, stage: "confirmar", sessionHash: `sessao-${tag}`, nonceHash: "x", channel: { id: `UC-pendente-${tag}`, title: `Canal pendente ${label}` }, expiresAt: new Date(Date.now() + 3_600_000) });
+  const ytUpload = await YtUpload.create({ organization: o, project: project._id, video: ytVideo._id, channelId: `UC-conexao-${tag}`, asset: asset._id, bytes: 10, mime: "video/mp4", title: `Envio secreto ${label}`, madeForKids: false, synthetic: false, sessionUri: encrypt(`sessao-yt-${tag}`) });
+  return { ytConn, ytPending, ytUpload, site, siteSpare, projectFree, integ, integSpare, org, owner, member, project, post: p, account, other, cred, invite, inviteToken: token, asset, assetPath, comment, kit, job, logo, usage, adAccount, adSpare, competitor, competitorSpare, product, scene, template, cenasJob, automation, automationSpare, contact, contactSpare, run, link, pipeline, pipelineSpare, leadSpare, task, taskSpare, capture, captureSpare, page, pageSpare, leadDup, offer, offerSpare, favorite, ytChannel, ytChannelSpare, ytVideo, ytVideoSpare };
 }
 
 /** Foto do banco inteiro de um cliente (todas as coleções com `organization` + usuários, convites e a própria organização). */
@@ -1224,6 +1287,7 @@ function markers(side: Side): string[] {
     String(side.offer._id), "Oferta secreta Beta", String(side.offerSpare._id), "Oferta sobrando Beta", "nota-beta", String(side.favorite._id),
     String(side.ytChannel._id), "Canal secreto Beta", "nicho-secreto-beta", "Rival secreto Beta", "video-rival-beta", "identidade-secreta-beta", "versao-antiga-beta", String(side.ytChannelSpare._id), "Canal sobrando Beta",
     String(side.ytVideo._id), "Vídeo secreto Beta", "roteiro-secreto-beta", String(side.ytVideoSpare._id), "Vídeo sobrando Beta",
+    String(side.ytConn._id), "UC-conexao-beta", "Canal ligado Beta", "@ligadobeta", "renova-yt-beta", side.ytConn.refreshToken, String(side.ytPending._id), "UC-pendente-beta", "Canal pendente Beta", String(side.ytUpload._id), "Envio secreto Beta", "sessao-yt-beta", side.ytUpload.sessionUri,
   ];
 }
 
@@ -1241,12 +1305,15 @@ beforeAll(async () => {
   setMetaFetch(metaMockFetch(() => NOW));
   setYoutubeFetch(youtubeMockFetch(() => NOW));
   setAutoKick(false);
+  // Google: porta fechada, nenhum pedido sai daqui
+  process.env.GOOGLE_FAKE_URL = "http://127.0.0.1:9";
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri("isolamento"));
   w.adminOrg = await makeOrg("Vínculo Digital", "vinculo-digital");
   w.admin = await makeUser(w.adminOrg._id, "platform_admin", "admin@plataforma.test");
   // chave da casa do YouTube (simulado): os concorrentes das duas organizações leem o canal
   await HouseCredential.create({ service: "youtube", credentials: { apiKey: encrypt("AIzaChaveDeTesteDoSimulador000000000000") }, purposes: [] });
+  await HouseCredential.create({ service: "google_oauth", credentials: { clientId: "cliente-de-teste", clientSecret: encrypt("segredo-google-de-teste") }, purposes: [] });
   w.house = await HouseOffer.create({ name: "Oferta da casa", pageId: "7730003", counting: "api", addedBy: "admin@plataforma.test" });
   w.A = await seedSide("alfa", "Alfa");
   w.B = await seedSide("beta", "Beta");
@@ -1306,7 +1373,7 @@ describe("inventário de rotas", () => {
       await expect(M.deleteMany({}), name).rejects.toBeInstanceOf(TenantScopeError);
       await expect(M.aggregate([{ $group: { _id: null, n: { $sum: 1 } } }]), name).rejects.toBeInstanceOf(TenantScopeError);
     }
-    expect(TENANT_MODELS.sort()).toEqual(["AdAccount", "AdInsightDaily", "AdObject", "AiUsage", "ApiCredential", "Automation", "AutomationCounter", "AutomationEvent", "AutomationLedger", "AutomationRun", "BrandKit", "CapiLog", "CaptureRate", "Competitor", "CompetitorDaily", "CompetitorProduct", "ConsentLog", "Contact", "InstagramAccountDaily", "InstagramComment", "InstagramMedia", "InstagramMediaDaily", "LeadAdsEvent", "LeadAdsPage", "LeadCapture", "LeadEvent", "LeadTask", "MediaAsset", "OfferDaily", "OfferFavorite", "OfferPage", "Pipeline", "Post", "Project", "Sale", "SalesIntegration", "SocialAccount", "StudioJob", "TrackEvent", "TrackVisitor", "TrackedLink", "TrackingSite", "VideoTemplate", "YtChannel", "YtVideo"]);
+    expect(TENANT_MODELS.sort()).toEqual(["AdAccount", "AdInsightDaily", "AdObject", "AiUsage", "ApiCredential", "Automation", "AutomationCounter", "AutomationEvent", "AutomationLedger", "AutomationRun", "BrandKit", "CapiLog", "CaptureRate", "Competitor", "CompetitorDaily", "CompetitorProduct", "ConsentLog", "Contact", "InstagramAccountDaily", "InstagramComment", "InstagramMedia", "InstagramMediaDaily", "LeadAdsEvent", "LeadAdsPage", "LeadCapture", "LeadEvent", "LeadTask", "MediaAsset", "OfferDaily", "OfferFavorite", "OfferPage", "Pipeline", "Post", "Project", "Sale", "SalesIntegration", "SocialAccount", "StudioJob", "TrackEvent", "TrackVisitor", "TrackedLink", "TrackingSite", "VideoTemplate", "YtChannel", "YtConnection", "YtPending", "YtUpload", "YtVideo"]);
     // mover um registro para outra organização por update: recusado
     await expect(Post.updateOne({ _id: w.A.post._id, organization: w.A.org._id }, { $set: { organization: w.B.org._id } })).rejects.toBeInstanceOf(TenantScopeError);
     // criar sem organização: recusado pela validação

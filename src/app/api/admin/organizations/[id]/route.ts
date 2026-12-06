@@ -46,6 +46,7 @@ export const GET = route("admin", async ({ params, id }) => {
     capiEnabled: organization.capiEnabled === true,
     capiGlobal: capiGlobal(),
     offersEnabled: organization.offersEnabled === true,
+    youtubeConnectEnabled: organization.youtubeConnectEnabled === true,
     brand: publicBrand(organization),
     rawBrand: organization.brand || {},
     users: users.map(publicUser),
@@ -94,7 +95,12 @@ export const PUT = route("admin", async ({ params, id, body, session, req }) => 
   // Módulo Ofertas (lista da casa, novas do dia e relatório mensal): mesma regra.
   const offersChanged = b.offersEnabled !== undefined && Boolean(b.offersEnabled) !== (organization.offersEnabled === true);
   if (offersChanged) organization.offersEnabled = Boolean(b.offersEnabled);
+  // Ligar o canal do YouTube com o Google: mesma regra.
+  const youtubeChanged = b.youtubeConnectEnabled !== undefined && Boolean(b.youtubeConnectEnabled) !== (organization.youtubeConnectEnabled === true);
+  if (youtubeChanged) organization.youtubeConnectEnabled = Boolean(b.youtubeConnectEnabled);
   await organization.save();
+  if (youtubeChanged)
+    await audit({ action: organization.youtubeConnectEnabled ? "cliente.youtube_google_ligado" : "cliente.youtube_google_desligado", actor: s.user, organization: organization._id, ip: clientIp(req) });
   if (trackingChanged)
     await audit({ action: organization.trackingEnabled ? "cliente.rastreamento_ligado" : "cliente.rastreamento_desligado", actor: s.user, organization: organization._id, ip: clientIp(req) });
   if (capiChanged)
@@ -117,5 +123,5 @@ export const PUT = route("admin", async ({ params, id, body, session, req }) => 
     organization: organization._id,
     ip: clientIp(req),
   });
-  return json({ _id: String(organization._id), name: organization.name, active: organization.active, publishEnabled: organization.publishEnabled === true, commentReplyEnabled: organization.commentReplyEnabled === true, adsWriteEnabled: organization.adsWriteEnabled === true, automationsEnabled: organization.automationsEnabled === true, leadAdsEnabled: organization.leadAdsEnabled === true, trackingEnabled: organization.trackingEnabled === true, capiEnabled: organization.capiEnabled === true, offersEnabled: organization.offersEnabled === true, brand: publicBrand(organization) });
+  return json({ _id: String(organization._id), name: organization.name, active: organization.active, publishEnabled: organization.publishEnabled === true, commentReplyEnabled: organization.commentReplyEnabled === true, adsWriteEnabled: organization.adsWriteEnabled === true, automationsEnabled: organization.automationsEnabled === true, leadAdsEnabled: organization.leadAdsEnabled === true, trackingEnabled: organization.trackingEnabled === true, capiEnabled: organization.capiEnabled === true, offersEnabled: organization.offersEnabled === true, youtubeConnectEnabled: organization.youtubeConnectEnabled === true, brand: publicBrand(organization) });
 });

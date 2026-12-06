@@ -35,7 +35,7 @@ import {
   SquarePlay,
   BrainCircuit,
 } from "lucide-react";
-import AdminClients from "@/components/admin/AdminClients";
+import AdminPanel from "@/components/admin/AdminPanel";
 import Onboarding from "@/components/Onboarding";
 import TeamPanel, { type Me } from "@/components/team/TeamPanel";
 import { BrandMark, DEFAULT_BRAND, rememberBrand, varsStyle } from "@/components/brand";
@@ -1015,7 +1015,7 @@ export default function Home() {
         {view === "aprovacoes" && me ? (
           <ApprovalQueue posts={queue} canApprove={me.canManage} publishing={me.publishing} onOpen={(p) => setShowDetail(p)} onChanged={refreshPosts} />
         ) : view === "clientes" && me?.isAdmin ? (
-          <AdminClients homeOrgId={me.impersonating ? "" : me.organization._id} />
+          <AdminPanel homeOrgId={me.impersonating ? "" : me.organization._id} />
         ) : view === "conta" && me ? (
           <TeamPanel me={me} onChanged={loadMe} />
         ) : view === "hub-ia" && me ? (
@@ -1032,7 +1032,7 @@ export default function Home() {
             onOpenPost={openPostById}
           />
         ) : view === "youtube" && me ? (
-          <YoutubePanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} />
+          <YoutubePanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} canManage={me.canManage} />
         ) : view === "trafego" && me ? (
           <TrafficPanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} canManage={me.canManage} />
         ) : view === "ajuda" && me ? (
