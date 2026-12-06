@@ -41,6 +41,7 @@ import { encrypt } from "@/lib/crypto";
 import { Automation, AutomationCounter, AutomationEvent, AutomationLedger, AutomationRun, Contact, TrackedLink } from "@/models/Automation";
 import { CaptureRate, ConsentLog, LeadAdsEvent, LeadAdsPage, LeadCapture, LeadEvent, LeadTask, Pipeline } from "@/models/Crm";
 import { DEFAULT_STAGES } from "@/lib/crm/pure";
+import { YtChannel, YtVideo } from "@/models/YouTube";
 import { CapiLog, Sale, SalesIntegration, TrackEvent, TrackVisitor, TrackingSite } from "@/models/Tracking";
 import { type Call, call, cookieFor, makeOrg, makeUser, setCookieValue, setTestEnv } from "./helpers";
 
@@ -65,6 +66,7 @@ interface Side {
   pipeline: any; pipelineSpare: any; leadSpare: any; task: any; taskSpare: any; capture: any; captureSpare: any; page: any; pageSpare: any; leadDup: any;
   site: any; siteSpare: any; projectFree: any; integ: any; integSpare: any;
   offer: any; offerSpare: any; favorite: any;
+  ytChannel: any; ytChannelSpare: any; ytVideo: any; ytVideoSpare: any;
 }
 interface World { A: Side; B: Side; admin: any; adminOrg: any; house: any }
 type Req = Omit<Call, "cookie"> & { expect?: number | number[]; cookie?: string };
@@ -603,6 +605,67 @@ const CASES: Record<string, Case> = {
     attack: (t) => [{ method: "PUT", path: "/api/concorrentes/x", params: { id: String(t.competitor._id) }, body: { name: "Invadido" } }],
     own: (t) => ({ method: "PUT", path: "/api/concorrentes/x", params: { id: String(t.competitor._id) }, body: { notes: "ok" } }),
   },
+  "GET /api/youtube/canais": {
+    access: "org",
+    attack: (t) => [{ path: `/api/youtube/canais?project=${t.project._id}` }],
+    own: (t) => ({ path: `/api/youtube/canais?project=${t.project._id}` }),
+  },
+  "POST /api/youtube/canais": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/canais", body: { project: String(t.project._id), name: "Intruso" } }],
+    own: (t) => ({ method: "POST", path: "/api/youtube/canais", body: { project: String(t.project._id), name: "Canal Alfa Dois" }, expect: 201 }),
+  },
+  "GET /api/youtube/canais/[id]": {
+    access: "org",
+    attack: (t) => [{ path: "/api/youtube/canais/x", params: { id: String(t.ytChannel._id) } }],
+    own: (t) => ({ path: "/api/youtube/canais/x", params: { id: String(t.ytChannel._id) } }),
+  },
+  "PUT /api/youtube/canais/[id]": {
+    access: "org",
+    attack: (t) => [{ method: "PUT", path: "/api/youtube/canais/x", params: { id: String(t.ytChannel._id) }, body: { name: "Invadido", identityText: "invadido" } }],
+    own: (t) => ({ method: "PUT", path: "/api/youtube/canais/x", params: { id: String(t.ytChannel._id) }, body: { narration: "minha voz" } }),
+  },
+  "DELETE /api/youtube/canais/[id]": {
+    access: "owner",
+    attack: (t) => [{ method: "DELETE", path: "/api/youtube/canais/x", params: { id: String(t.ytChannel._id) } }],
+    own: (t) => ({ method: "DELETE", path: "/api/youtube/canais/x", params: { id: String(t.ytChannelSpare._id) } }),
+  },
+  "POST /api/youtube/canais/[id]/gerar": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/canais/x/gerar", params: { id: String(t.ytChannel._id) }, body: { etapa: "nicho", niche: "nicho longo o bastante para gerar" } }],
+    // nicho curto demais: 400 só depois de achar o canal (prova que o 404 do ataque veio do isolamento)
+    own: (t) => ({ method: "POST", path: "/api/youtube/canais/x/gerar", params: { id: String(t.ytChannel._id) }, body: { etapa: "nicho", niche: "curto" }, expect: 400 }),
+  },
+  "POST /api/youtube/canais/[id]/concorrente": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/canais/x/concorrente", params: { id: String(t.ytChannel._id) }, body: { ref: "@concorrentea" } }],
+    own: (t) => ({ method: "POST", path: "/api/youtube/canais/x/concorrente", params: { id: String(t.ytChannel._id) }, body: { ref: "@concorrentea" } }),
+  },
+  "GET /api/youtube/videos": {
+    access: "org",
+    attack: (t) => [{ path: `/api/youtube/videos?canal=${t.ytChannel._id}` }],
+    own: (t) => ({ path: `/api/youtube/videos?canal=${t.ytChannel._id}` }),
+  },
+  "POST /api/youtube/videos": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/videos", body: { channel: String(t.ytChannel._id), workingTitle: "Vídeo intruso" } }],
+    own: (t) => ({ method: "POST", path: "/api/youtube/videos", body: { channel: String(t.ytChannel._id), workingTitle: "Vídeo Alfa dois" }, expect: 201 }),
+  },
+  "PUT /api/youtube/videos/[id]": {
+    access: "org",
+    attack: (t) => [{ method: "PUT", path: "/api/youtube/videos/x", params: { id: String(t.ytVideo._id) }, body: { steps: { roteiro: "invadido" }, status: "checklist" } }],
+    own: (t) => ({ method: "PUT", path: "/api/youtube/videos/x", params: { id: String(t.ytVideo._id) }, body: { keyword: "palavra" } }),
+  },
+  "DELETE /api/youtube/videos/[id]": {
+    access: "org",
+    attack: (t) => [{ method: "DELETE", path: "/api/youtube/videos/x", params: { id: String(t.ytVideo._id) } }],
+    own: (t) => ({ method: "DELETE", path: "/api/youtube/videos/x", params: { id: String(t.ytVideoSpare._id) } }),
+  },
+  "POST /api/youtube/videos/[id]/gerar": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/youtube/videos/x/gerar", params: { id: String(t.ytVideo._id) }, body: { etapa: "titulos" } }],
+    own: (t) => ({ method: "POST", path: "/api/youtube/videos/x/gerar", params: { id: String(t.ytVideo._id) }, body: { etapa: "desconhecida" }, expect: 400 }),
+  },
   "DELETE /api/concorrentes/[id]": {
     access: "org",
     attack: (t) => [{ method: "DELETE", path: "/api/concorrentes/x", params: { id: String(t.competitor._id) } }],
@@ -1121,7 +1184,12 @@ async function seedSide(tag: "alfa" | "beta", label: string): Promise<Side> {
   const offerSpare = await OfferPage.create({ organization: o, name: `Oferta sobrando ${label}`, counting: "manual" });
   await OfferDaily.create({ organization: o, page: offer._id, date: "2026-10-01", count: 12, source: "manual", byUser: owner._id, byName: owner.name, note: `nota-${tag}` });
   const favorite = await OfferFavorite.create({ organization: o, user: owner._id, kind: "org", ref: offer._id });
-  return { site, siteSpare, projectFree, integ, integSpare, org, owner, member, project, post: p, account, other, cred, invite, inviteToken: token, asset, assetPath, comment, kit, job, logo, usage, adAccount, adSpare, competitor, competitorSpare, product, scene, template, cenasJob, automation, automationSpare, contact, contactSpare, run, link, pipeline, pipelineSpare, leadSpare, task, taskSpare, capture, captureSpare, page, pageSpare, leadDup, offer, offerSpare, favorite };
+  // YouTube: canal com ficha e concorrente, um sobrando (controle do DELETE), vídeo com roteiro e um sobrando
+  const ytChannel = await YtChannel.create({ organization: o, project: project._id, name: `Canal secreto ${label}`, niche: `nicho-secreto-${tag}`, competitor: { name: `Rival secreto ${label}`, videos: [{ title: `video-rival-${tag}`, views: 10 }] }, identityStep: { text: `identidade-secreta-${tag}`, versions: [{ text: `versao-antiga-${tag}` }] } });
+  const ytChannelSpare = await YtChannel.create({ organization: o, project: project._id, name: `Canal sobrando ${label}` });
+  const ytVideo = await YtVideo.create({ organization: o, channel: ytChannel._id, project: project._id, workingTitle: `Vídeo secreto ${label}`, status: "roteiro", steps: { roteiro: { text: `roteiro-secreto-${tag}` } } });
+  const ytVideoSpare = await YtVideo.create({ organization: o, channel: ytChannel._id, project: project._id, workingTitle: `Vídeo sobrando ${label}` });
+  return { site, siteSpare, projectFree, integ, integSpare, org, owner, member, project, post: p, account, other, cred, invite, inviteToken: token, asset, assetPath, comment, kit, job, logo, usage, adAccount, adSpare, competitor, competitorSpare, product, scene, template, cenasJob, automation, automationSpare, contact, contactSpare, run, link, pipeline, pipelineSpare, leadSpare, task, taskSpare, capture, captureSpare, page, pageSpare, leadDup, offer, offerSpare, favorite, ytChannel, ytChannelSpare, ytVideo, ytVideoSpare };
 }
 
 /** Foto do banco inteiro de um cliente (todas as coleções com `organization` + usuários, convites e a própria organização). */
@@ -1154,6 +1222,8 @@ function markers(side: Side): string[] {
     String(side.site._id), "Site secreto Beta", "chavesitebeta01", String(side.siteSpare._id), "chavesitebeta02", "2222222222222", "token-capi-beta", String(side.projectFree._id), "Projeto livre Beta", "Projeto sobrando Beta",
     String(side.integ._id), "Integração secreta Beta", "b".repeat(32), String(side.integSpare._id), "d".repeat(32), "hottok-beta", "fbcbeta", "pagina-secreta", "HPbeta", "Produto vendido Beta", "purchase.beta", "motivo-beta",
     String(side.offer._id), "Oferta secreta Beta", String(side.offerSpare._id), "Oferta sobrando Beta", "nota-beta", String(side.favorite._id),
+    String(side.ytChannel._id), "Canal secreto Beta", "nicho-secreto-beta", "Rival secreto Beta", "video-rival-beta", "identidade-secreta-beta", "versao-antiga-beta", String(side.ytChannelSpare._id), "Canal sobrando Beta",
+    String(side.ytVideo._id), "Vídeo secreto Beta", "roteiro-secreto-beta", String(side.ytVideoSpare._id), "Vídeo sobrando Beta",
   ];
 }
 
@@ -1236,7 +1306,7 @@ describe("inventário de rotas", () => {
       await expect(M.deleteMany({}), name).rejects.toBeInstanceOf(TenantScopeError);
       await expect(M.aggregate([{ $group: { _id: null, n: { $sum: 1 } } }]), name).rejects.toBeInstanceOf(TenantScopeError);
     }
-    expect(TENANT_MODELS.sort()).toEqual(["AdAccount", "AdInsightDaily", "AdObject", "AiUsage", "ApiCredential", "Automation", "AutomationCounter", "AutomationEvent", "AutomationLedger", "AutomationRun", "BrandKit", "CapiLog", "CaptureRate", "Competitor", "CompetitorDaily", "CompetitorProduct", "ConsentLog", "Contact", "InstagramAccountDaily", "InstagramComment", "InstagramMedia", "InstagramMediaDaily", "LeadAdsEvent", "LeadAdsPage", "LeadCapture", "LeadEvent", "LeadTask", "MediaAsset", "OfferDaily", "OfferFavorite", "OfferPage", "Pipeline", "Post", "Project", "Sale", "SalesIntegration", "SocialAccount", "StudioJob", "TrackEvent", "TrackVisitor", "TrackedLink", "TrackingSite", "VideoTemplate"]);
+    expect(TENANT_MODELS.sort()).toEqual(["AdAccount", "AdInsightDaily", "AdObject", "AiUsage", "ApiCredential", "Automation", "AutomationCounter", "AutomationEvent", "AutomationLedger", "AutomationRun", "BrandKit", "CapiLog", "CaptureRate", "Competitor", "CompetitorDaily", "CompetitorProduct", "ConsentLog", "Contact", "InstagramAccountDaily", "InstagramComment", "InstagramMedia", "InstagramMediaDaily", "LeadAdsEvent", "LeadAdsPage", "LeadCapture", "LeadEvent", "LeadTask", "MediaAsset", "OfferDaily", "OfferFavorite", "OfferPage", "Pipeline", "Post", "Project", "Sale", "SalesIntegration", "SocialAccount", "StudioJob", "TrackEvent", "TrackVisitor", "TrackedLink", "TrackingSite", "VideoTemplate", "YtChannel", "YtVideo"]);
     // mover um registro para outra organização por update: recusado
     await expect(Post.updateOne({ _id: w.A.post._id, organization: w.A.org._id }, { $set: { organization: w.B.org._id } })).rejects.toBeInstanceOf(TenantScopeError);
     // criar sem organização: recusado pela validação

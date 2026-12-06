@@ -206,7 +206,7 @@ export function youtubeMockFetch(now: () => number = Date.now): FetchLike {
       const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
       return ok({
         items: ids.map((id, i) => ({
-          id, snippet: { title: `Vídeo ${i + 1}: como sair do zero`, publishedAt: new Date(now() - (i * 3 + 1) * 86_400_000).toISOString() },
+          id, snippet: { title: `Vídeo ${i + 1}: como sair do zero`, publishedAt: new Date(now() - (i * 3 + 1) * 86_400_000).toISOString(), thumbnails: { high: { url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` } } },
           statistics: { viewCount: String(Math.round(3000 + rnd(i + id.length) * 90_000)), likeCount: String(Math.round(100 + rnd(i * 3) * 4000)), commentCount: String(Math.round(10 + rnd(i * 5) * 400)) },
           contentDetails: { duration: i % 2 ? "PT9M12S" : "PT48S" },
         })),

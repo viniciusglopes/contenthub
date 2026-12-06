@@ -19,9 +19,13 @@ import { TEXT, type TextImage, studioFetch } from "@/lib/studio/providers";
 import { estimateFor } from "@/lib/studio/studio";
 import MediaAsset from "@/models/MediaAsset";
 import { YtChannel, YtVideo } from "@/models/YouTube";
+import { installDemoAi } from "./demo-ai";
 import { YtInvalid, parseCalendar, parseCompetitor, parseIdentity, parseKeywords, parseNiche, parseSections, parseTitles, titleWarnings } from "./parse";
 import { PROMPTS_VERSION, type YtPrompt, calendarPrompt, competitorPrompt, hookPrompt, identityPrompt, keywordsPrompt, nichePrompt, scriptPrompt, thumbPrompt, titlesPrompt } from "./prompts";
 import { CHECKLIST, DEFAULT_RULES, LIMITS, STATUS_IDS, type VideoStep, WEEKDAYS, checklistMissing, fichaProgress, fichaText, isStatus } from "./spec";
+
+// Demo local (YT_DEMO_AI=1, nunca em produção): a IA responde com o exemplo de src/lib/youtube/demo-ai.ts.
+installDemoAi();
 
 type Org = Types.ObjectId;
 export interface Who { org: Org; userId?: string; name: string }
@@ -187,7 +191,7 @@ export async function updateChannel(who: Who, id: unknown, b: Record<string, any
   }
   if (b.removeCandidate !== undefined) c.candidates = (c.candidates || []).filter((x: any) => String(x._id) !== String(b.removeCandidate));
   for (const [field, path] of Object.entries(STEP_FIELDS))
-    if (b[field] !== undefined) setStep(c, path, { text: str(b[field], LIMITS.text), source: "manual", by: who.name });
+    if (b[field] !== undefined && str(b[field], LIMITS.text) !== (c.get(path)?.text || "")) setStep(c, path, { text: str(b[field], LIMITS.text), source: "manual", by: who.name });
   await c.save();
   return publicChannel(c);
 }

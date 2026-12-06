@@ -3,7 +3,7 @@ const BY_VIEW: Record<string, string> = {
   calendar: "calendario-e-aprovacao", list: "calendario-e-aprovacao", aprovacoes: "calendario-e-aprovacao",
   instagram: "instagram", trafego: "trafego", concorrentes: "concorrentes", clientes: "admin-clientes",
   conta: "primeiros-passos", configuracoes: "chaves-e-integracoes", estudio: "estudio", ajuda: "primeiros-passos",
-  automacoes: "automacoes", contatos: "contatos-e-lgpd", crm: "crm",
+  automacoes: "automacoes", contatos: "contatos-e-lgpd", crm: "crm", youtube: "youtube-canal",
 };
 const BY_CRM_TAB: Record<string, string> = { funil: "crm", lista: "crm", tarefas: "crm", relatorios: "crm-relatorios", entradas: "crm-entradas", funis: "crm", rastreio: "rastreamento-script" };
 const BY_ESTUDIO_TAB: Record<string, string> = { cenas: "reel-com-cenas", padroes: "padroes-de-video", vozes: "vozes", biblioteca: "reel-com-cenas", chaves: "chaves-e-integracoes", uso: "chaves-e-integracoes", kit: "estudio" };
@@ -23,7 +23,7 @@ export const LINKED_ARTICLES = [...new Set([...Object.values(BY_VIEW), ...Object
 const SCREEN_BY_VIEW: Record<string, string> = {
   calendar: "calendario", list: "lista", aprovacoes: "aprovacoes", instagram: "instagram", estudio: "estudio-carrossel",
   trafego: "trafego", concorrentes: "concorrentes", automacoes: "automacoes", contatos: "contatos", crm: "crm-funil",
-  ajuda: "ajuda", clientes: "clientes", conta: "conta", configuracoes: "config-redes", projetos: "projetos",
+  ajuda: "ajuda", clientes: "clientes", conta: "conta", configuracoes: "config-redes", projetos: "projetos", youtube: "youtube-ficha",
 };
 const SCREEN_BY_TAB: Record<string, Record<string, string>> = {
   instagram: { comentarios: "comentarios" },
@@ -32,6 +32,7 @@ const SCREEN_BY_TAB: Record<string, Record<string, string>> = {
   automacoes: { lista: "automacoes", execucoes: "automacoes-execucoes" },
   crm: { funil: "crm-funil", lista: "crm-lista", tarefas: "crm-tarefas", relatorios: "crm-relatorios", rastreio: "crm-rastreio", entradas: "crm-entradas", funis: "crm-etapas" },
   configuracoes: { social: "config-redes", apis: "config-apis" },
+  youtube: { canal: "youtube-ficha", calendario: "youtube-calendario" },
 };
 /** O guia de tela do "?" (a visão e a aba do link). */
 export function screenFor(view: string, tab?: string | null): string {

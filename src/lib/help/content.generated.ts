@@ -570,6 +570,23 @@ export const ARTICLES: Article[] = [
     "body": "# Minha conta e equipe\n\n## Seus dados e a senha\n\n1. No menu, clique em **Minha conta** (ou **Minha conta e equipe**).\n2. Mude o nome se quiser. Para trocar a senha, clique em **Trocar a senha**: o campo abre ali mesmo.\n3. Clique em **Salvar** (um botão só para tudo).\n\n## Convidar alguém da equipe (dono da conta)\n\n1. Em **Equipe**, digite o e-mail da pessoa (opcional: com e-mail, o convite só vale para ele).\n2. Clique em **Gerar link de convite** e mande o link para a pessoa. Ele vale 7 dias e só uma vez.\n\n**O que você deve ver:** quando a pessoa criar a senha, ela aparece na lista da equipe.\n\n## Esqueceu a senha\n\nO ContentHub não manda e-mail. O dono da conta clica em **Nova senha** ao lado da pessoa e manda o link gerado. Quem é dono e esqueceu pede ao suporte.\n\n## Marca\n\nO **nome**, o **logo** e a **cor de destaque** aparecem no menu e na tela de entrada da sua equipe."
   },
   {
+    "id": "youtube-canal",
+    "title": "YouTube: planejar e produzir um canal",
+    "summary": "Do nicho ao roteiro, na ordem do método dos 10 prompts, com a ficha do canal em todo pedido à IA.",
+    "order": 32,
+    "admin": false,
+    "tags": [
+      "youtube",
+      "canal dark",
+      "roteiro",
+      "título",
+      "thumbnail",
+      "calendário",
+      "monetização"
+    ],
+    "body": "# YouTube: planejar e produzir um canal\n\nNo menu, clique em **YouTube**, escolha o projeto e clique em **Começar**. A tela tem duas abas: **Ficha do canal** e **Calendário e vídeos**.\n\n## Ficha do canal (semana 1)\n\n1. **Nota do nicho**: escreva o nicho com assunto e público (ex.: mistérios da aviação comercial para quem viaja) e clique em **Avaliar nicho**. Avalie até 3 nichos: eles aparecem lado a lado com a nota de 1 a 10 em 5 fatores, o total de 0 a 50, o veredito, o maior risco e o ângulo. Clique em **Escolher este** no que você aguenta produzir por 6 meses.\n2. **Concorrente**: com a chave do YouTube, digite o @ do maior canal do nicho e clique em **Buscar os 10 mais vistos**. Sem a chave, clique em colar a lista, escreva um vídeo por linha (título | visualizações | duração | publicado) e envie as thumbnails na mesma ordem. Depois clique em **Analisar concorrente**: sai a fórmula de título, a estratégia de thumbnail e a lacuna.\n3. **Identidade**: nome, posicionamento, tom de voz, espectador-alvo e a série recorrente.\n4. **Palavras-chave**: 5 principais, cauda longa, perguntas e subtemas.\n5. **Ritmo e calendário**: vídeos por semana, dias, narração e regras. **Gerar calendário de 30 dias** cria um cartão para cada vídeo.\n\nTudo que a IA escreve pode ser editado. Use **Salvar** na barra de baixo. Cada texto guarda o histórico das versões anteriores.\n\n> **Buscas mensais e CPM são ESTIMATIVA:** a IA não tem o volume de busca do YouTube. Confira as palavras no Google Trends (Brasil, pesquisa do YouTube, 12 meses).\n\n## Calendário e vídeos (semanas 2 a 4)\n\n1. Clique num cartão para abrir o vídeo.\n2. **Títulos**: 10 títulos na mistura do método. Escolha um.\n3. **Gancho**: os primeiros 60 segundos em 4 blocos.\n4. **Roteiro**: a narração em 4 fases, cerca de 11 minutos. O gancho vira a Fase 1.\n5. **Thumbnail**: o briefing com fundo, texto, emoção, cores e variações A/B.\n6. **Checklist**: as 8 perguntas de monetização. **Marcar como pronto** só libera com as 8 marcadas e o roteiro escrito.\n\nA ficha do canal entra sozinha em todo pedido à IA. Você nunca precisa colar.\n\n## Custos\n\nA IA usa as chaves de texto do Estúdio (Estúdio › Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.\n\n## Ainda não disponível\n\nNarração, edição, upload e os números do Studio (prompt 10) ficam para as próximas etapas."
+  },
+  {
     "id": "admin-clientes",
     "title": "Admin: clientes, convites e chaves",
     "summary": "Criar cliente, convidar o dono, entrar como cliente e ligar ou desligar recursos.",
@@ -982,6 +999,42 @@ export const SCREENS: Screen[] = [
       "**Adicionar oferta**: a página do anunciante e o link da oferta.",
       "**Histórico**: a curva de anúncios ativos, dia a dia.",
       "**Mais escaladas do mês**: texto pronto para copiar."
+    ]
+  },
+  {
+    "id": "youtube-ficha",
+    "area": "youtube",
+    "title": "YouTube: ficha do canal",
+    "summary": "Os 5 passos da semana 1: nicho, concorrente, identidade, palavras-chave e calendário.",
+    "article": "youtube-canal",
+    "order": 26,
+    "admin": false,
+    "image": "/ajuda/telas/youtube-ficha.webp",
+    "width": 1280,
+    "height": 800,
+    "steps": [
+      "**Ficha do canal**: os passos do método na ordem de uso.",
+      "**Passos**: nicho, concorrente, identidade, palavras-chave e calendário.",
+      "**Avaliar nicho**: nota de 0 a 50 com até 3 nichos lado a lado.",
+      "**Ficha**: vai sozinha em todo pedido à IA."
+    ]
+  },
+  {
+    "id": "youtube-calendario",
+    "area": "youtube",
+    "title": "YouTube: calendário e vídeos",
+    "summary": "Cada vídeo do mês num cartão, da ideia ao pronto.",
+    "article": "youtube-canal",
+    "order": 27,
+    "admin": false,
+    "image": "/ajuda/telas/youtube-calendario.webp",
+    "width": 1280,
+    "height": 800,
+    "steps": [
+      "**Calendário e vídeos**: o quadro do mês.",
+      "**Novo vídeo**: acrescenta um vídeo à mão.",
+      "**Ideia**: os vídeos do calendário que ainda não começaram. Clique no cartão para abrir.",
+      "**Títulos**: a próxima coluna; o vídeo anda sozinho a cada etapa gerada. Pronto, a última, só aceita vídeo com o checklist de monetização completo."
     ]
   },
   {

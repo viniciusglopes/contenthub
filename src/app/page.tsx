@@ -32,6 +32,7 @@ import {
   Bot,
   Contact as ContactIcon,
   KanbanSquare,
+  SquarePlay,
 } from "lucide-react";
 import AdminClients from "@/components/admin/AdminClients";
 import Onboarding from "@/components/Onboarding";
@@ -52,6 +53,7 @@ import CompetitorsPanel from "@/components/concorrentes/CompetitorsPanel";
 import AutomationsPanel from "@/components/automacoes/AutomationsPanel";
 import ContactsPanel from "@/components/automacoes/ContactsPanel";
 import CrmPanel from "@/components/crm/CrmPanel";
+import YoutubePanel from "@/components/youtube/YoutubePanel";
 import { type PostT, STATUS, STATUS_ORDER, flowStatus, stateLine, statusOf } from "@/components/posts/flow";
 
 interface Project {
@@ -66,8 +68,8 @@ interface Project {
 type Post = PostT;
 
 type SocialAccount = PublicAccount;
-type View = "calendar" | "list" | "aprovacoes" | "instagram" | "estudio" | "trafego" | "concorrentes" | "automacoes" | "crm" | "contatos" | "clientes" | "conta" | "ajuda";
-const VIEW_TITLE: Record<string, string> = { estudio: "Estúdio", trafego: "Tráfego", concorrentes: "Concorrentes", automacoes: "Automações", crm: "CRM", contatos: "Contatos", instagram: "Instagram", clientes: "Clientes", conta: "Minha conta", aprovacoes: "Aprovações", ajuda: "Ajuda" };
+type View = "calendar" | "list" | "aprovacoes" | "instagram" | "estudio" | "youtube" | "trafego" | "concorrentes" | "automacoes" | "crm" | "contatos" | "clientes" | "conta" | "ajuda";
+const VIEW_TITLE: Record<string, string> = { estudio: "Estúdio", youtube: "YouTube", trafego: "Tráfego", concorrentes: "Concorrentes", automacoes: "Automações", crm: "CRM", contatos: "Contatos", instagram: "Instagram", clientes: "Clientes", conta: "Minha conta", aprovacoes: "Aprovações", ajuda: "Ajuda" };
 
 const PLATFORM_FIELDS: Record<string, { label: string; fields: { key: string; label: string; secret?: boolean }[] }> = {
   instagram: {
@@ -191,7 +193,7 @@ export default function Home() {
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const v = p.get("view");
-    if (v === "instagram" || v === "estudio" || v === "trafego" || v === "concorrentes" || v === "automacoes" || v === "crm" || v === "contatos" || v === "list" || v === "clientes" || v === "conta" || v === "aprovacoes" || v === "ajuda") setViewState(v);
+    if (v === "instagram" || v === "estudio" || v === "youtube" || v === "trafego" || v === "concorrentes" || v === "automacoes" || v === "crm" || v === "contatos" || v === "list" || v === "clientes" || v === "conta" || v === "aprovacoes" || v === "ajuda") setViewState(v);
     // Volta do login pelo Instagram: o resultado vem no link e sai dele depois de lido.
     const igOk = p.get("ig_ok");
     const igErro = p.get("ig_erro");
@@ -782,6 +784,17 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-0.5">
           <button
+            onClick={() => { setView("youtube"); setMenuOpen(false); }}
+            className={`flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${view === "youtube" ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800/50"}`}
+            data-testid="menu-youtube"
+          >
+            <SquarePlay size={16} />
+            <span>YouTube</span>
+          </button>
+            <MenuHelp label="YouTube" onClick={() => openHelp("youtube-ficha")} />
+          </div>
+          <div className="flex items-center gap-0.5">
+          <button
             onClick={() => { setView("trafego"); setMenuOpen(false); }}
             className={`flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${view === "trafego" ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800/50"}`}
             data-testid="menu-trafego"
@@ -980,6 +993,8 @@ export default function Home() {
             onDraft={() => refreshPosts()}
             onOpenPost={openPostById}
           />
+        ) : view === "youtube" && me ? (
+          <YoutubePanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} />
         ) : view === "trafego" && me ? (
           <TrafficPanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} canManage={me.canManage} />
         ) : view === "ajuda" && me ? (
