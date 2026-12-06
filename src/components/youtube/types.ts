@@ -11,7 +11,7 @@ export interface Channel {
   ficha: string; progress: { done: number; total: number; missing: string[] }; videoCounts?: Record<string, number>;
 }
 export interface Video {
-  _id: string; channel: string; day: number | null; date: string; week: number | null; workingTitle: string; format: string; keyword: string; role: string; purpose: string; order: number; status: string; chosenTitle: string;
+  _id: string; channel: string; project: string; day: number | null; date: string; week: number | null; workingTitle: string; format: string; keyword: string; role: string; purpose: string; order: number; status: string; chosenTitle: string;
   steps: Record<"titulos" | "gancho" | "roteiro" | "thumbnail", Step>; checklist: Record<string, boolean>; checklistBy: string; checklistAt: string | null; missing: string[];
 }
 export interface GenOut { needsConfirm?: boolean; message?: string; channel?: Channel; videos?: Video[]; video?: Video; provider?: string; warnings?: string[] }

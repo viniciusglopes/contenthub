@@ -31,6 +31,9 @@ const OrganizationSchema = new Schema(
     // Módulo Ofertas: ver a "lista da casa" (curadoria da plataforma), as novas do dia e o relatório
     // mensal. Desligado por padrão; só o administrador da plataforma liga.
     offersEnabled: { type: Boolean, default: false },
+    // Ligar o canal do YouTube com o Google e enviar vídeos: desligado por padrão; só o administrador
+    // liga (enquanto o Google não verifica o app, só 100 contas Google no total podem autorizar).
+    youtubeConnectEnabled: { type: Boolean, default: false },
     // Classificação por IA (etapa seguinte): ordem dos provedores a tentar, em sequência.
     // As chaves ficam em ApiCredential (criptografadas, uma por serviço por organização).
     ai: {

@@ -7,7 +7,7 @@ tags: youtube, canal dark, roteiro, título, thumbnail, calendário, monetizaç�
 ---
 # YouTube: planejar e produzir um canal
 
-No menu, clique em **YouTube**, escolha o projeto e clique em **Começar**. A tela tem duas abas: **Ficha do canal** e **Calendário e vídeos**.
+No menu, clique em **YouTube**, escolha o projeto e clique em **Começar**. A tela tem três abas: **Ficha do canal**, **Calendário e vídeos** e **Canal conectado**.
 
 ## Ficha do canal (semana 1)
 
@@ -36,6 +36,10 @@ A ficha do canal entra sozinha em todo pedido à IA. Você nunca precisa colar.
 
 A IA usa as chaves de texto do **Hub de IA** (aba Chaves de IA) e conta no mesmo teto mensal. Acima do valor de confirmação, a tela pergunta antes de gerar.
 
+## Canal conectado
+
+Ligue o seu canal do YouTube para ver os números e enviar vídeos prontos: [YouTube: ligar o seu canal](artigo:youtube-conectar).
+
 ## Ainda não disponível
 
-Narração, edição, upload e os números do Studio (prompt 10) ficam para as próximas etapas.
+Narração, edição e a análise dos números por IA (prompt 10) ficam para as próximas etapas.

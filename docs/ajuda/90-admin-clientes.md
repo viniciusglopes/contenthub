@@ -23,6 +23,7 @@ Use **entrar como** para ver a tela do cliente. Uma faixa avisa que você está 
 - **Publicação automática no Instagram**: só funciona se a chave geral da plataforma também estiver ligada.
 - **Responder comentários pelo ContentHub**.
 - **Ações em anúncios** (Tráfego).
+- **Ligar o canal do YouTube com o Google**: veja [Admin: ligar canais do YouTube](artigo:admin-youtube-google).
 - **Teto de IA do mês** e imagem/vídeo de IA em setor regulado.
 
 ## Chaves da casa

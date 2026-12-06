@@ -7,6 +7,7 @@ import { send } from "@/components/http";
 import { Field, Notice } from "@/components/studio/shared";
 import { CHECKLIST, FORMATS, ROLES, VIDEO_STATUS, VIDEO_STEPS, type VideoStep, hexColors } from "@/lib/youtube/spec";
 import StepText from "./StepText";
+import UploadTab from "./UploadTab";
 import { type Channel, type Video, btn, generate, input, primary } from "./types";
 
 const ROLE_LABEL: Record<string, string> = Object.fromEntries(ROLES.map((r) => [r.id, r.label]));
@@ -61,12 +62,12 @@ function NewVideo({ channel, onDone, onCancel }: { channel: Channel; onDone: (v:
   );
 }
 
-type Tab = VideoStep | "checklist";
+type Tab = VideoStep | "checklist" | "enviar";
 
-function VideoEditor({ video, onClose, onSaved, onDeleted }: { video: Video; onClose: () => void; onSaved: (v: Video) => void; onDeleted: () => void }) {
+function VideoEditor({ video, canManage, onGoConnection, onClose, onSaved, onDeleted }: { video: Video; canManage: boolean; onGoConnection: () => void; onClose: () => void; onSaved: (v: Video) => void; onDeleted: () => void }) {
   const [tab, setTabState] = useState<Tab>(() => {
     const p = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("etapa") : null;
-    return (p === "checklist" || VIDEO_STEPS.some((s) => s.id === p) ? p : VIDEO_STEPS.find((s) => !video.steps[s.id].text)?.id || "checklist") as Tab;
+    return (p === "checklist" || (p === "enviar" && video.status === "pronto") || VIDEO_STEPS.some((s) => s.id === p) ? p : VIDEO_STEPS.find((s) => !video.steps[s.id].text)?.id || "checklist") as Tab;
   });
   const init = () => ({ workingTitle: video.workingTitle, chosenTitle: video.chosenTitle, keyword: video.keyword, format: video.format, role: video.role, steps: Object.fromEntries(VIDEO_STEPS.map((s) => [s.id, video.steps[s.id].text])) as Record<VideoStep, string>, checklist: { ...video.checklist } });
   const [d, setD] = useState(init);
@@ -89,7 +90,7 @@ function VideoEditor({ video, onClose, onSaved, onDeleted }: { video: Video; onC
     setBusy("");
     if (!r.ok) { setMsg({ tone: "bad", text: r.error }); return null; }
     take(r.data!);
-    if (!quiet) setMsg({ tone: "ok", text: extra.status === "pronto" ? "Vídeo pronto para narração e edição." : "Salvo." });
+    if (!quiet) setMsg({ tone: "ok", text: extra.status === "pronto" ? "Vídeo pronto. Quando o arquivo estiver editado, use a aba Enviar ao YouTube." : "Salvo." });
     return r.data!;
   }
   async function gen(etapa: VideoStep) {
@@ -126,7 +127,7 @@ function VideoEditor({ video, onClose, onSaved, onDeleted }: { video: Video; onC
             <button type="button" className="p-1.5 text-gray-400 hover:text-white" aria-label="Fechar" onClick={() => (!dirty || window.confirm("Fechar sem salvar?")) && onClose()}><X size={18} /></button>
           </div>
           <nav className="flex gap-1 overflow-x-auto" aria-label="Etapas do vídeo">
-            {[...VIDEO_STEPS.map((s) => ({ id: s.id as Tab, label: s.label.replace("Briefing da thumbnail", "Thumbnail"), ok: Boolean(video.steps[s.id].text) })), { id: "checklist" as Tab, label: "Checklist", ok: video.missing.length === 0 }].map((t, i) => (
+            {[...VIDEO_STEPS.map((s) => ({ id: s.id as Tab, label: s.label.replace("Briefing da thumbnail", "Thumbnail"), ok: Boolean(video.steps[s.id].text) })), { id: "checklist" as Tab, label: "Checklist", ok: video.missing.length === 0 }, ...(video.status === "pronto" ? [{ id: "enviar" as Tab, label: "Enviar ao YouTube", ok: false }] : [])].map((t, i) => (
               <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm whitespace-nowrap ${tab === t.id ? "bg-gray-800 text-white font-semibold" : "text-gray-400 hover:bg-gray-800/50"}`} data-testid={`yt-etapa-${t.id}`}>
                 <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center ${t.ok ? "bg-green-500/20 text-green-300" : "bg-gray-700 text-gray-300"}`}>{t.ok ? <Check size={10} /> : i + 1}</span>{t.label}
               </button>
@@ -184,6 +185,7 @@ function VideoEditor({ video, onClose, onSaved, onDeleted }: { video: Video; onC
               <p className="text-[11px] text-gray-500">Thumbnail em 16:9, JPG ou PNG, 3840x2160 recomendado e no mínimo 640 px de largura. Subir thumbnail personalizada pede o telefone confirmado no Studio.</p>
             </>
           )}
+          {tab === "enviar" && <UploadTab video={video} canManage={canManage} onGoConnection={onGoConnection} />}
           {tab === "checklist" && (
             <div className="space-y-3" data-testid="yt-checklist">
               <p className="text-xs text-gray-400">Antes de cada upload: as 8 perguntas que o revisor do Programa de Parcerias olha num canal dark. Se uma falhar, o vídeo volta para a edição.</p>
@@ -215,7 +217,7 @@ function VideoEditor({ video, onClose, onSaved, onDeleted }: { video: Video; onC
 }
 
 /** Quadro do calendário: uma coluna por situação; cartão abre o editor do vídeo por cima do quadro. */
-export default function VideoBoard({ channel, videos, onVideos, onGoSetup }: { channel: Channel; videos: Video[]; onVideos: (v: Video[]) => void; onGoSetup: () => void }) {
+export default function VideoBoard({ canManage, onGoConnection, channel, videos, onVideos, onGoSetup }: { canManage: boolean; onGoConnection: () => void; channel: Channel; videos: Video[]; onVideos: (v: Video[]) => void; onGoSetup: () => void }) {
   const [open, setOpen] = useState<string>("");
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ tone: "bad" | "ok"; text: string } | null>(null);
@@ -269,7 +271,7 @@ export default function VideoBoard({ channel, videos, onVideos, onGoSetup }: { c
           })}
         </div>
       )}
-      {current && <VideoEditor key={current._id} video={current} onClose={() => openVideo("")} onSaved={replace} onDeleted={() => { onVideos(videos.filter((v) => v._id !== current._id)); openVideo(""); }} />}
+      {current && <VideoEditor key={current._id} video={current} canManage={canManage} onGoConnection={() => { openVideo(""); onGoConnection(); }} onClose={() => openVideo("")} onSaved={replace} onDeleted={() => { onVideos(videos.filter((v) => v._id !== current._id)); openVideo(""); }} />}
     </div>
   );
 }

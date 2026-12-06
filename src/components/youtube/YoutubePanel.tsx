@@ -2,10 +2,12 @@
 /* eslint-disable react-hooks/set-state-in-effect -- canal e aba lidos do link e carga inicial */
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, ClipboardList, Plus, SquarePlay } from "lucide-react";
+import { CalendarDays, ClipboardList, Link2, Plus, SquarePlay } from "lucide-react";
 import { send } from "@/components/http";
 import { Notice } from "@/components/studio/shared";
+import { RETURN_MESSAGES } from "@/lib/google/spec";
 import ChannelSetup from "./ChannelSetup";
+import ConnectionTab from "./ConnectionTab";
 import VideoBoard from "./VideoBoard";
 import { type Channel, type Video, input, primary } from "./types";
 
@@ -14,6 +16,7 @@ interface ProjectOpt { _id: string; name: string; icon?: string }
 const TABS = [
   { id: "canal", label: "Ficha do canal", icon: ClipboardList },
   { id: "calendario", label: "Calendário e vídeos", icon: CalendarDays },
+  { id: "conexao", label: "Canal conectado", icon: Link2 },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -25,7 +28,7 @@ function setParam(k: string, v: string | null) {
 }
 
 /** MÓDULO YOUTUBE: planejar e produzir um canal (método dos 10 prompts), dentro da casca do ContentHub. */
-export default function YoutubePanel({ projects, selectedProject, onSelectProject }: { projects: ProjectOpt[]; selectedProject: string; onSelectProject: (id: string) => void }) {
+export default function YoutubePanel({ projects, selectedProject, onSelectProject, canManage }: { projects: ProjectOpt[]; selectedProject: string; onSelectProject: (id: string) => void; canManage: boolean }) {
   const project = projects.some((p) => p._id === selectedProject) ? selectedProject : projects[0]?._id || "";
   const [list, setList] = useState<{ channels: Channel[]; sources: { youtube: boolean; youtubeHouse: boolean } } | null>(null);
   const [channelId, setChannelId] = useState("");
@@ -38,7 +41,12 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
 
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
-    if (p.get("aba") === "calendario") setTabState("calendario");
+    const aba = p.get("aba");
+    if (aba === "calendario" || aba === "conexao") setTabState(aba);
+    // volta do Google: só o código do resultado vem no link, e sai dele depois de lido
+    const back = RETURN_MESSAGES[p.get("yt") || ""];
+    if (back) setMsg(back);
+    if (p.get("yt")) setParam("yt", null);
     if (p.get("canal")) setChannelId(p.get("canal")!);
   }, []);
   function setTab(t: Tab) {
@@ -94,10 +102,10 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
               </select>
             </label>
           )}
-          {channels.length > 0 && !creating && <button type="button" className="text-xs text-gray-400 hover:text-gray-200 underline underline-offset-2" onClick={() => setCreating(true)}>Novo canal</button>}
-          {channel && (
-            <nav className="flex gap-1 overflow-x-auto ml-auto max-w-full" aria-label="Áreas do YouTube">
-              {TABS.map((t) => (
+          {channels.length > 0 && !creating && <button type="button" className="text-xs text-gray-400 hover:text-gray-200 underline underline-offset-2" onClick={() => { setCreating(true); if (tab === "conexao") setTab("canal"); }}>Novo canal</button>}
+          {list && (
+            <nav className="flex flex-wrap gap-1 md:ml-auto max-w-full" aria-label="Áreas do YouTube">
+              {TABS.filter((t) => channel || t.id !== "calendario").map((t) => (
                 <button key={t.id} type="button" onClick={() => setTab(t.id)} className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm whitespace-nowrap transition ${tab === t.id ? "bg-gray-800 text-white font-semibold" : "text-gray-400 hover:bg-gray-800/50"}`} aria-current={tab === t.id ? "page" : undefined} data-testid={`yt-aba-${t.id}`}>
                   <t.icon size={15} />{t.label}{t.id === "calendario" && videos.length > 0 && <span className="text-[11px] text-gray-500 tabular-nums">{videos.length}</span>}
                 </button>
@@ -107,7 +115,7 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
         </div>
         {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
 
-        {list && (!channels.length || creating) && (
+        {list && tab !== "conexao" && (!channels.length || creating) && (
           <section className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-3 max-w-xl" data-testid="yt-novo">
             <div className="flex items-center gap-2 text-gray-100 font-semibold"><SquarePlay size={18} className="text-brand-400" /> {channels.length ? "Novo canal" : "Planeje um canal do YouTube"}</div>
             {!channels.length && <p className="text-sm text-gray-400">Do nicho ao roteiro, na ordem do método dos 10 prompts: nota do nicho, concorrente, identidade, palavras-chave e calendário de 30 dias. Depois, cada vídeo passa por títulos, gancho, roteiro, thumbnail e o checklist de monetização. A ficha do canal entra sozinha em todo pedido à IA.</p>}
@@ -121,11 +129,12 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
           </section>
         )}
 
+        {tab === "conexao" && <ConnectionTab key={project} project={project} projectName={projects.find((p) => p._id === project)?.name || ""} canManage={canManage} onMsg={setMsg} />}
         {channel && !creating && tab === "canal" && (
           <ChannelSetup key={channel._id} channel={channel} youtubeKey={Boolean(list?.sources.youtube)} onChannel={(c) => { setChannel(c); loadList(); }} onVideos={(v) => { setVideos(v); setTab("calendario"); }} onDeleted={() => { setChannelId(""); loadList(); }} />
         )}
         {channel && !creating && tab === "calendario" && (
-          <VideoBoard channel={channel} videos={videos} onVideos={setVideos} onGoSetup={() => setTab("canal")} />
+          <VideoBoard canManage={canManage} onGoConnection={() => setTab("conexao")} channel={channel} videos={videos} onVideos={setVideos} onGoSetup={() => setTab("canal")} />
         )}
       </div>
     </div>

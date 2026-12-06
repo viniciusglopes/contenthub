@@ -40,6 +40,7 @@ interface OrgDetail {
   capiGlobal?: boolean;
   automationsGlobal?: boolean;
   offersEnabled: boolean;
+  youtubeConnectEnabled: boolean;
   rawBrand: Partial<BrandInfo>;
   users: TeamUser[];
   invites: PendingInvite[];
@@ -260,6 +261,7 @@ function ClientModal({ id, isHome, onClose, onChanged }: { id: string; isHome: b
   const [trackOn, setTrackOn] = useState(false);
   const [capiOn, setCapiOn] = useState(false);
   const [offersOn, setOffersOn] = useState(false);
+  const [youtubeOn, setYoutubeOn] = useState(false);
   const [brand, setBrand] = useState<BrandForm>(toBrandForm(null));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -280,6 +282,7 @@ function ClientModal({ id, isHome, onClose, onChanged }: { id: string; isHome: b
     setTrackOn(r.data.trackingEnabled === true);
     setCapiOn(r.data.capiEnabled === true);
     setOffersOn(r.data.offersEnabled === true);
+    setYoutubeOn(r.data.youtubeConnectEnabled === true);
     setBrand(toBrandForm(r.data.rawBrand));
   }, [id]);
   useEffect(() => { load(); }, [load]);
@@ -288,7 +291,7 @@ function ClientModal({ id, isHome, onClose, onChanged }: { id: string; isHome: b
     e.preventDefault();
     setSaving(true);
     setError(null);
-    const r = await send("PUT", `/api/admin/organizations/${id}`, { name, active, publishEnabled: publishOn, commentReplyEnabled: replyOn, adsWriteEnabled: adsOn, automationsEnabled: autoOn, leadAdsEnabled: leadAdsOn, trackingEnabled: trackOn, capiEnabled: capiOn, offersEnabled: offersOn, ...brand });
+    const r = await send("PUT", `/api/admin/organizations/${id}`, { name, active, publishEnabled: publishOn, commentReplyEnabled: replyOn, adsWriteEnabled: adsOn, automationsEnabled: autoOn, leadAdsEnabled: leadAdsOn, trackingEnabled: trackOn, capiEnabled: capiOn, offersEnabled: offersOn, youtubeConnectEnabled: youtubeOn, ...brand });
     setSaving(false);
     if (!r.ok) return setError({ msg: r.error, field: r.field });
     setSaved(true);
@@ -421,6 +424,17 @@ function ClientModal({ id, isHome, onClose, onChanged }: { id: string; isHome: b
                   {offersOn
                     ? "Ligado: este cliente vê a lista da casa em Concorrentes › Ofertas, as novas do dia e o relatório \"mais escaladas do mês\". Se ele não tiver conta de anúncio, a contagem das ofertas dele usa o token da casa."
                     : "Desligado: este cliente acompanha só as ofertas que ele mesmo cadastra."}
+                </p>
+              </div>
+              <div className="rounded-lg border border-gray-800 p-3 space-y-1" data-testid="youtube-google-switch">
+                <label className="flex items-center gap-2 text-sm text-gray-200">
+                  <input type="checkbox" checked={youtubeOn} onChange={(e) => setYoutubeOn(e.target.checked)} className="w-4 h-4 accent-[var(--brand-500)]" />
+                  Ligar o canal do YouTube com o Google
+                </label>
+                <p className="text-xs text-gray-400">
+                  {youtubeOn
+                    ? "Ligado: o dono desta conta conecta o próprio canal e envia vídeos como privados. Enquanto o Google não verificar o app, só 100 contas Google no total podem autorizar."
+                    : "Desligado: este cliente vê \"ainda não disponível\" e não conecta nem envia. Canal que já estava ligado continua mostrando os números e pode ser desconectado."}
                 </p>
               </div>
               {error && error.field !== "color" && error.field !== "logo" && <p className="text-xs text-red-400" role="alert">{error.msg}</p>}

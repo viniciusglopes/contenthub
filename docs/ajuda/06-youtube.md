@@ -7,7 +7,7 @@ tags: youtube, google, chave, api, concorrentes
 ---
 # YouTube
 
-O ContentHub usa o YouTube para ler canais públicos de **concorrentes** (inscritos, vídeos e visualizações). Não publica no YouTube.
+O ContentHub usa o YouTube para ler canais públicos de **concorrentes** (inscritos, vídeos e visualizações). Para ligar o **seu** canal, veja [YouTube: ligar o seu canal](artigo:youtube-conectar): não precisa desta chave.
 
 ## Já funciona sem você fazer nada?
 
