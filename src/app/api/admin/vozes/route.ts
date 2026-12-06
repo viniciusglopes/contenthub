@@ -1,6 +1,7 @@
 import { json, route } from "@/lib/api";
 import { FriendlyError } from "@/lib/errors";
 import { audit } from "@/lib/orgs";
+import { allows } from "@/lib/studio/areas";
 import { toCred } from "@/lib/studio/chain";
 import { previewCoverage, regeneratePreviews } from "@/lib/studio/vozes-server";
 import { CLOUD_LOCALES, PROVIDERS } from "@/lib/studio/vozes";
@@ -22,6 +23,7 @@ export const POST = route("admin", async ({ body, session, req }) => {
   const house: any = await HouseCredential.findOne({ service: PROVIDERS[provider].service, active: true }).lean();
   const cred = house ? toCred(house, "voz", true) : null;
   if (!cred) throw new FriendlyError(`Cadastre a chave da casa do ${PROVIDERS[provider].label} (Hub de IA › Chaves de IA, parte Plataforma) antes de gerar as prévias.`, 400, "chave");
+  if (!allows(cred.areas, ["sem_rede"])) throw new FriendlyError(`A chave da casa do ${PROVIDERS[provider].label} não está liberada para conteúdo sem rede definida, que é o caso das prévias. Libere em Hub de IA › Chaves de IA.`, 400, "chave");
   const locale = (CLOUD_LOCALES as readonly string[]).includes(b.locale) ? b.locale : undefined;
   const ids = Array.isArray(b.ids) ? b.ids.map(String).slice(0, 200) : undefined;
   const r = await regeneratePreviews(provider, cred, { force: b.force === true, locale, ids });

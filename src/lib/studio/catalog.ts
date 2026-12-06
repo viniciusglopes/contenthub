@@ -33,6 +33,8 @@ export interface ServiceSpec {
   extra?: { key: string; label: string; hint: string; purpose: Purpose; required?: boolean; pattern?: RegExp }[];
   /** existe chamada gratuita para testar a chave? */
   freeTest: boolean;
+  /** o sistema conta a cota grátis do mês e para nela: só estes podem ser marcados como "plano grátis" */
+  freeQuota?: boolean;
   purposes: Partial<Record<Purpose, ModelSpec[]>>;
 }
 
@@ -94,7 +96,7 @@ export const SERVICES: Record<string, ServiceSpec> = {
     },
   },
   azure: {
-    label: "Microsoft Azure Speech", site: "portal.azure.com", pay: "plano grátis F0 (500 mil caracteres por mês) ou pago por uso (S0)", freeTest: true,
+    label: "Microsoft Azure Speech", site: "portal.azure.com", pay: "plano grátis F0 (500 mil caracteres por mês) ou pago por uso (S0)", freeTest: true, freeQuota: true,
     extra: [
       { key: "region", label: "Região", hint: "a região do recurso Speech (ex.: eastus, brazilsouth)", purpose: "voz", required: true, pattern: /^[a-z0-9]{3,30}$/ },
       { key: "voice", label: "Voz do Reel simples", hint: "opcional; os vídeos com cenas usam a voz do padrão (Estúdio › Vozes). Ex.: pt-BR-FranciscaNeural", purpose: "voz", pattern: /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(:[A-Za-z0-9.-]+)?$/ },
@@ -103,7 +105,7 @@ export const SERVICES: Record<string, ServiceSpec> = {
     purposes: { voz: [{ id: "azure-neural", label: "Vozes neurais, HD e MAI-Voice", price: { kchars: 0 }, note: "custo zero dentro da cota grátis do F0; a voz é escolhida no padrão de vídeo" }] },
   },
   googletts: {
-    label: "Google Cloud Text-to-Speech", site: "console.cloud.google.com", pay: "cota grátis mensal por tipo de voz, depois pago por caractere", freeTest: true,
+    label: "Google Cloud Text-to-Speech", site: "console.cloud.google.com", pay: "cota grátis mensal por tipo de voz, depois pago por caractere", freeTest: true, freeQuota: true,
     extra: [
       { key: "voice", label: "Voz do Reel simples", hint: "opcional; os vídeos com cenas usam a voz do padrão (Estúdio › Vozes). Ex.: pt-BR-Chirp3-HD-Kore", purpose: "voz", pattern: /^[a-z]{2}-[A-Z]{2}-[A-Za-z0-9]+(-[A-Za-z0-9]+){1,3}$/ },
       { key: "monthlyChars", label: "Cota mensal (caracteres)", hint: "padrão 1000000; avisa em 80% e passa para o edge-tts em 100%", purpose: "voz", pattern: /^\d{4,10}$/ },

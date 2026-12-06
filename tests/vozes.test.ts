@@ -250,7 +250,7 @@ describe("chave, teste e cota do Azure", () => {
     await AiUsage.create({ organization: A.org._id, at, purpose: "voz", service: "azure", units: 200, unit: "caracteres", costUsd: 0, house: false });
     let calls = 0;
     const used: string[] = [];
-    await runChain({ org: A.org._id, purpose: "voz", what: "teste" }, async (k) => { calls++; used.push(k.service); return 1; });
+    await runChain({ org: A.org._id, purpose: "voz", units: () => ({}), what: "teste" }, async (k) => { calls++; used.push(k.service); return 1; });
     expect(used).toEqual(["googletts"]); // Azure pulado sem chamada; o Google respondeu
     expect(calls).toBe(1);
     await AiUsage.deleteMany({ service: { $in: ["azure", "googletts"] } }).setOptions({ crossOrg: true } as any);

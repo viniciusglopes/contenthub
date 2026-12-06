@@ -38,6 +38,9 @@ const OrganizationSchema = new Schema(
       enabled: { type: Boolean, default: false },
       // Estúdio: ordem de preferência dos provedores por finalidade ({ texto: ["anthropic", "google"], ... })
       chains: { type: Schema.Types.Mixed, default: {} },
+      // Limite mensal em reais por área ({ youtube: 50 }; ausente = sem limite) e tentar as grátis antes das pagas
+      areaLimits: { type: Schema.Types.Mixed, default: {} },
+      freeFirst: { type: Boolean, default: true },
     },
     // Estúdio: teto mensal de gasto com IA em dólar (null = o padrão da plataforma; só o
     // administrador altera) e se pode usar as chaves da casa quando não tem a própria.

@@ -13,7 +13,8 @@ import { HouseCredential } from "@/models/Platform";
 import StudioJob from "@/models/StudioJob";
 import VideoTemplate from "@/models/VideoTemplate";
 import { costUsd, modelSpec, tokensOf } from "./catalog";
-import { resolveChain, runChain } from "./chain";
+import { areasOf, cleanNetworks } from "./areas";
+import { noKeyError, resolveChain, runChain } from "./chain";
 import { checkBudget } from "./cost";
 import { assertQuota, runProcess, studioDir } from "./engine";
 import { probe } from "./ffmpeg";
@@ -22,7 +23,7 @@ import type { KitT } from "./kitspec";
 import { TEXT, studioFetch } from "./providers";
 import { type Prompt, type ReelScript, type Scene, LIMITS, ScriptInvalid, finalCaption, parseJson, validateReel } from "./script";
 import { type Sector, sectorOf } from "./sectors";
-import { cloudForJob, recordCloudChars } from "./tts-cloud";
+import { assertCloudArea, cloudCredFor, cloudForJob, recordCloudChars } from "./tts-cloud";
 import { PROVIDERS, cloudVoiceOf, edgeFallback, voiceLabel } from "./vozes";
 import { LANG_LABEL, STRUCTURES, type TemplateSettings, TemplateInvalid, VOICES, buildLook, defaultSettings, etaSeconds, langOf, licenseOf, normCategory, sceneCount, validateSettings, voiceOf } from "./cenas-spec";
 import { estimateFor, scriptError } from "./studio";
@@ -453,17 +454,22 @@ export async function cenasScript(who: { org: Org; name: string }, project: Type
   const { kit } = await loadKit(who.org, project);
   const sector = sectorOf(kit.sector);
   const { settings } = await resolveSettings(who.org, project, b.template, b.settings);
-  const hasAi = (await resolveChain(who.org, "texto")).length > 0;
+  const areas = areasOf(b.redes);
+  const hasAi = (await resolveChain(who.org, "texto", areas)).length > 0;
   if (!hasAi) {
+    const why = await noKeyError(who.org, "texto", areas);
+    const blocked = why.message.includes("liberada") ? `${why.message} ` : ""; // tem chave, mas não para esta rede
+    if (modo === "tema" && blocked) throw why;
     if (modo === "tema") throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada: escreva o roteiro à mão, ou use o pedido livre (o seu texto vira o roteiro). Para a IA escrever, cadastre uma chave em Hub de IA › Chaves de IA.", 400, "chave");
     const r = scriptFromText(texto, settings);
-    return { needsConfirm: false, aiUsed: false, script: r.script, overrides: {}, applied: [], message: r.message };
+    return { needsConfirm: false, aiUsed: false, script: r.script, overrides: {}, applied: [], message: blocked + r.message };
   }
   const categories = (await listScenes(who.org)).categories.map((c) => c.name);
   const req = { modo: modo as "tema" | "prompt", texto, categorias: categories };
   const p0 = cenasPrompt(kit, sector, settings, req);
-  const est = await estimateFor(who.org, "texto", () => ({ inTokens: tokensOf(p0.system + p0.user), outTokens: p0.maxTokens }));
-  const budget = await checkBudget(who.org, est?.usd || 0, confirmed);
+  const units = () => ({ inTokens: tokensOf(p0.system + p0.user), outTokens: p0.maxTokens });
+  const est = await estimateFor(who.org, "texto", areas, units, "ou escreva o roteiro à mão");
+  const budget = await checkBudget(who.org, est.usd, confirmed);
   if (budget.needsConfirm) return { needsConfirm: true, message: budget.message, estimateUsd: budget.estimateUsd, estimateBrl: budget.estimateBrl };
   const check = (raw: string) => {
     const data: any = parseJson(raw);
@@ -472,7 +478,7 @@ export async function cenasScript(who: { org: Org; name: string }, project: Type
     return { script, ajustes: data?.ajustes };
   };
   try {
-    const { result, cred } = await runChain({ org: who.org, purpose: "texto", what: "roteiro de Reel com cenas", project, by: who.name, timeoutMs: 90_000 }, async (c, signal, meter) => {
+    const { result, cred } = await runChain({ org: who.org, purpose: "texto", areas, units, what: "roteiro de Reel com cenas", project, by: who.name, timeoutMs: 90_000 }, async (c, signal, meter) => {
       const run = async (prompt: Prompt) => {
         const r = await TEXT[c.service](c, prompt, signal);
         meter.add(r.inTokens + r.outTokens, "tokens", costUsd(modelSpec(c.service, "texto", c.model), r));
@@ -481,7 +487,7 @@ export async function cenasScript(who: { org: Org; name: string }, project: Type
       try {
         return check(await run(p0));
       } catch (e) {
-        if (!(e instanceof ScriptInvalid)) throw e;
+        if (!(e instanceof ScriptInvalid) || !(await meter.more())) throw e;
         return check(await run(cenasPrompt(kit, sector, settings, req, e.message)));
       }
     });
@@ -558,12 +564,14 @@ export async function planCenas(org: Org, project: Types.ObjectId, b: Record<str
   const { settings, template } = await resolveSettings(org, project, b.template, b.settings);
   let script: ReelScript;
   try { script = validateCenasScript(b.script, sector, settings); } catch (e) { return scriptError(e); }
+  const provider = settings.voice.provider;
+  if (provider) assertCloudArea(await cloudCredFor(org, provider), provider, areasOf(b.redes));
   const scenes = await pickScenes(org, settings, "plano", 200);
   if (!scenes.length) throw new FriendlyError(settings.categories.length ? `Nenhuma cena ativa na biblioteca para: ${settings.categories.map((c) => c.name).join(", ")}. Escolha outras categorias ou envie clipes em Biblioteca de cenas.` : "A biblioteca de cenas está vazia. Envie clipes em Biblioteca de cenas.", 409, "categorias");
   const seconds = predictSeconds(script, settings);
   const ahead: any[] = await StudioJob.find({ kind: "reel_cenas", status: { $in: ["queued", "running"] } }).setOptions({ crossOrg: true }).select("input.seconds").lean();
   const eta = etaSeconds(seconds, ahead.reduce((t, j) => t + etaSeconds(j.input?.seconds || 30), 0));
-  return { input: { script, settings, template: template?._id || null, templateName: template?.name || null, seconds }, seconds, eta, scenesAvailable: scenes.length, blockers: kitBlockers(kit), templateName: template?.name || null };
+  return { input: { script, settings, template: template?._id || null, templateName: template?.name || null, seconds, redes: cleanNetworks(b.redes), areas: areasOf(b.redes) }, seconds, eta, scenesAvailable: scenes.length, blockers: kitBlockers(kit), templateName: template?.name || null };
 }
 
 /** Roda o motor (processo filho). Erro de voz = falha clara e definitiva; o resto pode tentar de novo. */
@@ -617,7 +625,7 @@ export async function runCenasJob(job: any, dir: string, st: any, mark: (p: numb
     const provider = settings.voice.provider;
     let cloud: Awaited<ReturnType<typeof cloudForJob>> | null = null;
     if (provider) {
-      cloud = await cloudForJob(org, provider);
+      cloud = await cloudForJob(org, provider, areasOf(job.input.redes));
       if (cloud.cred) Object.assign(voz, { provider, style: settings.voice.style || "", fallback: edgeFallback(provider, settings.voice.name) });
       else voz.voice = edgeFallback(provider, settings.voice.name);
     }
@@ -633,7 +641,7 @@ export async function runCenasJob(job: any, dir: string, st: any, mark: (p: numb
     const label = provider ? PROVIDERS[provider].label : "";
     st.voz = { provedor: onCloud ? provider : "edge", voice: onCloud ? settings.voice.name : String(voz.fallback || voz.voice), aviso: cloud && !cloud.cred ? cloud.reason : out.aviso ? `o ${label} não respondeu` : "", quota: cloud?.quota?.level || "" };
     if (cloud?.cred && (out.nuvem_chars || !onCloud))
-      await recordCloudChars(org, cloud.cred, Number(out.nuvem_chars) || 0, onCloud, { what: "narração do vídeo com cenas", job: job._id, project: job.project, error: onCloud ? "" : "falhou; narrado no edge-tts", ms: Date.now() - started });
+      await recordCloudChars(org, cloud.cred, Number(out.nuvem_chars) || 0, onCloud, { what: "narração do vídeo com cenas", areas: areasOf(job.input.redes), job: job._id, project: job.project, error: onCloud ? "" : "falhou; narrado no edge-tts", ms: Date.now() - started });
   }
   // 2) cenas da biblioteca (sorteio fixo por trabalho)
   const scenes = await pickScenes(org, settings, String(job._id));

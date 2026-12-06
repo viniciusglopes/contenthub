@@ -11,6 +11,11 @@ const ApiCredentialSchema = new mongoose.Schema(
     // (vazio = o padrão do catálogo) e o resultado do último "Testar chave".
     purposes: { type: [String], default: [] },
     models: { type: Map, of: String, default: {} },
+    // Quem pode usar: redes de destino liberadas (vazio = todas as áreas), limite mensal em reais
+    // (null = sem limite próprio) e "é do plano grátis", só quando o dono confirma.
+    areas: { type: [String], default: [] },
+    limitBrl: { type: Number, default: null },
+    freePlan: { type: Boolean, default: false },
     lastTest: { at: { type: Date, default: null }, ok: { type: Boolean, default: false }, message: { type: String, default: "" } },
   },
   { timestamps: true }

@@ -5,25 +5,28 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Plus } from "lucide-react";
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { type Result, fmtWhen } from "@/components/http";
+import { AREAS, AREA_KEYS, type Area } from "@/lib/studio/areas";
 import { PRICES_CHECKED, PURPOSES, PURPOSE_KEYS, type ModelSpec, type Purpose, SERVICES } from "@/lib/studio/catalog";
-import { Card, Field, Notice, linkBtn } from "@/components/studio/shared";
+import { Card, Field, Notice, fmtBrl, linkBtn } from "@/components/studio/shared";
 
-export interface KeyT { service: string; active: boolean; hasKey: boolean; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; lastTest: { at: string; ok: boolean; message: string } | null }
+export interface KeyT { service: string; active: boolean; hasKey: boolean; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; areas: string[]; limitBrl: number | null; freePlan: boolean; spentBrl: number; lastTest: { at: string; ok: boolean; message: string } | null }
 export interface KeysApi {
   save: (body: Record<string, unknown>) => Promise<Result<unknown>>;
   remove: (service: string) => Promise<Result<unknown>>;
   test: (service: string) => Promise<{ ok: boolean; message: string }>;
   order: (chains: Record<string, string[]>) => Promise<Result<unknown>>;
+  freeFirst?: (on: boolean) => Promise<Result<unknown>>;
 }
+const areaNames = (list: string[]) => (list.length ? `só ${list.map((a) => AREAS[a as Area] || a).join(", ")}` : "todas as áreas");
 
 export const priceText = (p: Purpose, m: ModelSpec) =>
   p === "texto" ? `US$ ${m.price.in} / ${m.price.out} por 1M tokens` : p === "voz" ? `US$ ${m.price.kchars} por 1.000 caracteres` : p === "imagem" ? `US$ ${m.price.image} por imagem` : p === "video" ? `US$ ${m.price.second} por segundo` : "";
 
-interface Form { service: string; apiKey: string; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; active: boolean; isNew: boolean }
+interface Form { service: string; apiKey: string; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; active: boolean; isNew: boolean; all: boolean; areas: string[]; limitBrl: string; freePlan: boolean }
 
 // Chaves de IA: lista (1 linha por provedor), ordem de preferência por finalidade e um formulário
 // só, com UM botão Salvar. A chave nunca volta do servidor: o campo fica vazio na edição.
-export default function KeysManager({ keys, chains, canManage, api, house, houseScope, addText = 0 }: { keys: KeyT[]; chains: Record<string, string[]>; canManage: boolean; api: KeysApi; house?: Record<string, string[]>; houseScope?: boolean; addText?: number }) {
+export default function KeysManager({ keys, chains, canManage, api, house, houseAreas, freeFirst = false, houseScope, addText = 0 }: { keys: KeyT[]; chains: Record<string, string[]>; canManage: boolean; api: KeysApi; house?: Record<string, string[]>; houseAreas?: Record<string, string[]>; freeFirst?: boolean; houseScope?: boolean; addText?: number }) {
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
@@ -34,7 +37,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
   const open = (service: string, isNew: boolean) => {
     const k = keys.find((x) => x.service === service);
     setError(null);
-    setForm({ service, apiKey: "", purposes: k?.purposes ?? Object.keys(SERVICES[service]?.purposes || {}), models: { ...(k?.models || {}) }, extra: { ...(k?.extra || {}) }, active: k?.active ?? true, isNew });
+    setForm({ service, apiKey: "", purposes: k?.purposes ?? Object.keys(SERVICES[service]?.purposes || {}), models: { ...(k?.models || {}) }, extra: { ...(k?.extra || {}) }, active: k?.active ?? true, isNew, all: !k?.areas.length, areas: k?.areas ?? [], limitBrl: k?.limitBrl == null ? "" : String(k.limitBrl).replace(".", ","), freePlan: k?.freePlan ?? false });
   };
   // "Cadastrar chave de texto" (aviso do Hub): provedor de texto ainda livre; se todos já têm chave, edita a que existe
   const formRef = useRef<HTMLFormElement>(null);
@@ -51,7 +54,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
     e.preventDefault();
     if (!form) return;
     setBusy("save");
-    const r = await api.save({ service: form.service, apiKey: form.apiKey || undefined, purposes: form.purposes, models: form.models, extra: form.extra, active: form.active });
+    const r = await api.save({ service: form.service, apiKey: form.apiKey || undefined, purposes: form.purposes, models: form.models, extra: form.extra, active: form.active, areas: form.all ? null : form.areas, limitBrl: form.limitBrl, freePlan: form.freePlan });
     setBusy("");
     if (!r.ok) return setError({ msg: r.error, field: r.field });
     setForm(null);
@@ -62,10 +65,12 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
     setTests((t) => ({ ...t, [service]: r }));
     setBusy("");
   }
+  const isFree = (s: string) => Boolean(keys.find((k) => k.service === s)?.freePlan);
   /** Ordem efetiva de uma finalidade: a escolhida, depois as demais chaves que servem. */
   const chainOf = (p: Purpose) => {
     const able = keys.filter((k) => k.active && k.hasKey && k.purposes.includes(p)).map((k) => k.service);
-    return [...(chains[p] || []).filter((s) => able.includes(s)), ...able.filter((s) => !(chains[p] || []).includes(s))];
+    const list = [...(chains[p] || []).filter((s) => able.includes(s)), ...able.filter((s) => !(chains[p] || []).includes(s))];
+    return freeFirst ? [...list.filter(isFree), ...list.filter((s) => !isFree(s))] : list;
   };
   async function move(p: Purpose, i: number, d: number) {
     const list = chainOf(p);
@@ -78,8 +83,17 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
 
   return (
     <div className="space-y-4">
+      {api.freeFirst && keys.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-200" role="radiogroup" aria-label="Ordem das IAs" data-testid="ordem-ias">
+          <span className="text-xs text-gray-400">Ordem das IAs</span>
+          {([[true, "Grátis primeiro"], [false, "Manual"]] as const).map(([on, label]) => (
+            <label key={label} className="flex items-center gap-1.5"><input type="radio" name="ordem-ias" checked={freeFirst === on} disabled={!canManage || busy !== ""} onChange={async () => { setBusy("free"); await api.freeFirst!(on); setBusy(""); }} data-testid={on ? "gratis-primeiro" : "ordem-manual"} />{label}</label>
+          ))}
+          <span className="text-xs text-gray-500 w-full md:w-auto">{freeFirst ? "Tenta antes as chaves marcadas como plano grátis. A voz escolhida num padrão de vídeo não muda." : "Vale só a ordem das setas abaixo."}</span>
+        </div>
+      )}
       {/* sem nenhuma chave (nem da casa) não há ordem a mostrar: a tela vai direto ao cadastro */}
-      <div className={`grid gap-3 md:grid-cols-2 ${keys.length === 0 && !Object.values(house || {}).some((l) => l.length) ? "hidden" : ""}`}>
+      <div className={`grid gap-3 grid-cols-1 md:grid-cols-2 ${keys.length === 0 && !Object.values(house || {}).some((l) => l.length) ? "hidden" : ""}`}>
         {PURPOSE_KEYS.filter((p) => p !== "musica").map((p) => {
           const list = chainOf(p);
           const fromHouse = !houseScope && list.length === 0 ? house?.[p] || [] : [];
@@ -87,7 +101,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
             <Card key={p} title={`${PURPOSES[p].label}: ordem de tentativa`} hint={PURPOSES[p].hint}>
               {list.length === 0 && (
                 <p className="text-xs text-gray-500" data-testid={`cadeia-vazia-${p}`}>
-                  {fromHouse.length ? `Sem chave sua: usa a chave da casa (${fromHouse.map((s) => SERVICES[s].label).join(", ")}). O custo entra no seu uso.` : "Nenhuma chave cadastrada para isto."}
+                  {fromHouse.length ? `Sem chave sua: usa a chave da casa (${fromHouse.map((s) => `${SERVICES[s].label}${houseAreas?.[s]?.length ? `, ${areaNames(houseAreas[s])}` : ""}`).join("; ")}). O custo entra no seu uso.` : "Nenhuma chave cadastrada para isto."}
                 </p>
               )}
               <ol className="space-y-1.5">
@@ -98,18 +112,19 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                     <li key={s} className="flex items-center gap-2 text-sm bg-gray-800/60 rounded-lg px-2.5 py-1.5">
                       <span className="text-[11px] font-bold text-brand-400 w-5 shrink-0">{i + 1}º</span>
                       <span className="text-gray-100 shrink-0">{SERVICES[s].label}</span>
+                      {k.freePlan && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-300 shrink-0">grátis</span>}
                       <span className="text-xs text-gray-500 truncate flex-1" title={`${m.label} · ${priceText(p, m)}`}>{m.label} · {priceText(p, m)}</span>
                       {canManage && list.length > 1 && (
                         <span className="flex shrink-0">
-                          <button type="button" disabled={i === 0 || busy !== ""} onClick={() => move(p, i, -1)} aria-label={`Subir ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowUp size={14} /></button>
-                          <button type="button" disabled={i === list.length - 1 || busy !== ""} onClick={() => move(p, i, 1)} aria-label={`Descer ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowDown size={14} /></button>
+                          <button type="button" disabled={i === 0 || busy !== "" || (freeFirst && isFree(s) !== isFree(list[i - 1]))} onClick={() => move(p, i, -1)} aria-label={`Subir ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowUp size={14} /></button>
+                          <button type="button" disabled={i === list.length - 1 || busy !== "" || (freeFirst && isFree(s) !== isFree(list[i + 1]))} onClick={() => move(p, i, 1)} aria-label={`Descer ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowDown size={14} /></button>
                         </span>
                       )}
                     </li>
                   );
                 })}
               </ol>
-              {list.length > 1 && <p className="text-[11px] text-gray-500 mt-2">Se o 1º falhar, demorar ou estiver sem saldo, o sistema tenta o próximo e registra quem respondeu.</p>}
+              {list.length > 1 && <p className="text-[11px] text-gray-500 mt-2">Se o 1º falhar, demorar ou estiver sem saldo, o sistema tenta o próximo liberado para a mesma rede e registra quem respondeu.</p>}
             </Card>
           );
         })}
@@ -131,7 +146,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
           {keys.map((k) => {
             const t = tests[k.service] || (k.lastTest ? { ok: k.lastTest.ok, message: k.lastTest.message } : null);
             return (
-              <li key={k.service} className="py-2.5 flex items-center gap-2 text-sm" data-testid={`chave-${k.service}`}>
+              <li key={k.service} className="py-2.5 flex flex-wrap items-center gap-2 text-sm" data-testid={`chave-${k.service}`}>
                 <span className="text-gray-100 font-medium shrink-0">{SERVICES[k.service].label}</span>
                 <span className="text-xs text-gray-500 truncate flex-1" title={k.purposes.map((p) => PURPOSES[p as Purpose].label).join(", ")}>{k.purposes.map((p) => PURPOSES[p as Purpose].label).join(", ")}{!k.active && " · desligada"}</span>
                 <span className={`text-[11px] px-2 py-0.5 rounded-full shrink-0 max-w-[45%] truncate ${!t ? "bg-gray-700/50 text-gray-400" : t.ok ? "bg-green-500/15 text-green-300" : "bg-red-500/15 text-red-300"}`} title={t?.message || "Clique em Testar para conferir a chave no provedor"}>
@@ -148,6 +163,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                     )}
                   </span>
                 )}
+                <span className="w-full text-xs text-gray-400" data-testid={`regras-${k.service}`}>Quem pode usar: <span className="text-gray-200">{areaNames(k.areas)}</span> · usado no mês {fmtBrl(k.spentBrl)}{k.limitBrl !== null && ` de ${fmtBrl(k.limitBrl)}`}{k.freePlan && " · plano grátis"}</span>
               </li>
             );
           })}
@@ -188,8 +204,29 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                 <input className={fieldCls(error?.field === f.key)} value={form.extra[f.key] || ""} onChange={(e) => setForm({ ...form, extra: { ...form.extra, [f.key]: e.target.value } })} />
               </Field>
             ))}
+            <fieldset data-testid="quem-pode-usar">
+              <legend className="text-xs text-gray-400 mb-1.5">Quem pode usar {error?.field === "areas" && <span className="text-red-400">· {error.msg}</span>}</legend>
+              <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-gray-200">
+                <label className="flex items-center gap-2"><input type="radio" name="areas" checked={form.all} onChange={() => setForm({ ...form, all: true })} data-testid="areas-todas" />Todas as áreas</label>
+                <label className="flex items-center gap-2"><input type="radio" name="areas" checked={!form.all} onChange={() => setForm({ ...form, all: false })} data-testid="areas-so-estas" />Só estas</label>
+              </div>
+              {!form.all && (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 mt-2 text-sm text-gray-200">
+                    {AREA_KEYS.map((a) => <label key={a} className="flex items-center gap-2"><input type="checkbox" checked={form.areas.includes(a)} onChange={(e) => setForm({ ...form, areas: e.target.checked ? [...form.areas, a] : form.areas.filter((x) => x !== a) })} data-testid={`area-${a}`} />{AREAS[a]}</label>)}
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-1.5">Vale a rede para onde o conteúdo vai. Post para duas redes só usa chave liberada para as duas.</p>
+                </>
+              )}
+            </fieldset>
+            <div className="grid gap-3 md:grid-cols-2 items-start">
+              <Field label="Limite por mês (R$)" hint="vazio = sem limite" error={error?.field === "limitBrl" ? error.msg : ""}>
+                <input className={fieldCls(error?.field === "limitBrl")} inputMode="decimal" value={form.limitBrl} onChange={(e) => setForm({ ...form, limitBrl: e.target.value })} placeholder="Ex.: 50" data-testid="limite-chave" />
+              </Field>
+              {spec.freeQuota && <label className="flex items-start gap-2 text-sm text-gray-200 md:pt-5"><input type="checkbox" className="mt-1" checked={form.freePlan} onChange={(e) => setForm({ ...form, freePlan: e.target.checked })} data-testid="plano-gratis" /><span>Esta chave é do plano grátis<span className="block text-xs text-gray-500">Marque só se você confirmou no site do provedor. Na dúvida, deixe sem marcar.</span></span></label>}
+            </div>
             <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Chave ligada</label>
-            {error && !["apiKey", "purposes", ...(spec.extra || []).map((f) => f.key)].includes(error.field || "") && <Notice tone="bad">{error.msg}</Notice>}
+            {error && !["apiKey", "purposes", "areas", "limitBrl", ...(spec.extra || []).map((f) => f.key)].includes(error.field || "") && <Notice tone="bad">{error.msg}</Notice>}
             <div className="flex items-center gap-3">
               <button type="submit" className={primaryBtn} disabled={busy === "save"} data-testid="salvar-chave">{busy === "save" ? "Salvando…" : "Salvar"}</button>
               <button type="button" className={linkBtn} onClick={() => setForm(null)}>Cancelar</button>

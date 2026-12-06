@@ -1,5 +1,6 @@
 import { decrypt, encrypt } from "@/lib/crypto";
 import { FriendlyError, notFound } from "@/lib/errors";
+import { type Area, isArea, parseBrl } from "./areas";
 import { PURPOSE_KEYS, type Purpose, SERVICES, isPurpose, isService } from "./catalog";
 import { testKey } from "./providers";
 
@@ -20,6 +21,7 @@ export function publicKey(doc: any) {
     purposes: (d.purposes || []).filter((p: string) => isPurpose(p) && spec.purposes[p]),
     models: Object.fromEntries(Object.entries(mapOf(d.models)).filter(([p]) => isPurpose(p))),
     extra: Object.fromEntries((spec.extra || []).map((f) => [f.key, String(creds[f.key] || "")])),
+    areas: (d.areas || []) as string[], limitBrl: typeof d.limitBrl === "number" ? d.limitBrl : null, freePlan: Boolean(spec.freeQuota && d.freePlan === true),
     lastTest: d.lastTest?.at ? { at: d.lastTest.at, ok: Boolean(d.lastTest.ok), message: d.lastTest.message || "" } : null,
     updatedAt: d.updatedAt || null,
   };
@@ -31,6 +33,22 @@ export function cleanChains(raw: unknown): Record<string, string[]> {
   for (const p of PURPOSE_KEYS) {
     const list = Array.isArray((raw as any)?.[p]) ? (raw as any)[p] : [];
     out[p] = [...new Set<string>(list.filter((s: unknown) => isService(s) && SERVICES[s as string].purposes[p]))];
+  }
+  return out;
+}
+
+/** Limite em reais vindo da tela: vazio = sem limite. */
+export function cleanLimit(v: unknown, field: string): number | null {
+  const n = parseBrl(v);
+  if (Number.isNaN(n)) throw new FriendlyError("Confira o limite em reais. Ex.: 50 ou 50,00. Vazio = sem limite.", 400, field);
+  return n;
+}
+export function cleanAreaLimits(raw: unknown): Partial<Record<Area, number>> {
+  const out: Partial<Record<Area, number>> = {};
+  for (const [a, v] of Object.entries(raw && typeof raw === "object" ? raw : {})) {
+    if (!isArea(a)) throw new FriendlyError("Área desconhecida.", 400, "areaLimits");
+    const n = cleanLimit(v, `limite-${a}`);
+    if (n !== null) out[a] = n;
   }
   return out;
 }
@@ -68,6 +86,14 @@ export async function saveKey(Model: any, scope: Record<string, unknown>, body: 
     else doc.credentials.delete(f.key);
   }
   for (const f of spec.extra || []) if (f.required && !doc.credentials.get(f.key)) throw new FriendlyError(`Preencha o campo "${f.label}".`, 400, f.key);
+  // areas: null = todas as áreas; lista = só estas (nunca vazia, para "nenhuma" não virar "todas")
+  if (body.areas === null) doc.areas = [];
+  else if (body.areas !== undefined) {
+    if (!Array.isArray(body.areas) || !body.areas.length || !body.areas.every(isArea)) throw new FriendlyError("Marque pelo menos uma área, ou escolha Todas as áreas.", 400, "areas");
+    doc.areas = [...new Set(body.areas)];
+  }
+  if (body.limitBrl !== undefined) doc.limitBrl = cleanLimit(body.limitBrl, "limitBrl");
+  if (body.freePlan !== undefined) doc.freePlan = Boolean(spec.freeQuota && body.freePlan === true);
   if (body.active !== undefined) doc.active = Boolean(body.active);
   await doc.save();
   return doc;

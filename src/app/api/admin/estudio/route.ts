@@ -3,6 +3,7 @@ import { FriendlyError, notFound } from "@/lib/errors";
 import { audit } from "@/lib/orgs";
 import { isService } from "@/lib/studio/catalog";
 import { monthStart, settings, spentBetween } from "@/lib/studio/cost";
+import { spentByKey } from "@/lib/studio/limits";
 import { cleanChains, runKeyTest, saveKey, studioKeys } from "@/lib/studio/keys";
 import Organization from "@/models/Organization";
 import { HouseCredential, PlatformSettings } from "@/models/Platform";
@@ -12,9 +13,10 @@ import { HouseCredential, PlatformSettings } from "@/models/Platform";
 async function state() {
   const [cfg, keys, orgs]: [any, any[], any[]] = await Promise.all([settings(), HouseCredential.find({}).lean(), Organization.find({}).select("name studio active").sort({ name: 1 }).lean()]);
   const since = monthStart();
+  const used = await spentByKey(null);
   return {
     settings: { capUsd: cfg.capUsd, confirmAboveUsd: cfg.confirmAboveUsd, maxJobsGlobal: cfg.maxJobsGlobal, maxJobsPerOrg: cfg.maxJobsPerOrg, jobMaxMinutes: cfg.jobMaxMinutes },
-    chains: cleanChains(cfg.chains), keys: studioKeys(keys),
+    chains: cleanChains(cfg.chains), keys: studioKeys(keys).map((k) => ({ ...k, spentBrl: used[k.service] || 0 })),
     organizations: await Promise.all(orgs.map(async (o) => ({ _id: String(o._id), name: o.name, active: o.active, capUsd: typeof o.studio?.capUsd === "number" ? o.studio.capUsd : null, useHouse: o.studio?.useHouse !== false, aiVisuals: o.studio?.aiVisuals === true, houseVoice: o.studio?.houseVoice === true, voiceCharsCap: typeof o.studio?.voiceCharsCap === "number" ? o.studio.voiceCharsCap : null, spentUsd: await spentBetween(o._id, since) }))),
   };
 }

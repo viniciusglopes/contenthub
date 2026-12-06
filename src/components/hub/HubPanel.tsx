@@ -9,6 +9,7 @@ import { Card, Notice } from "@/components/studio/shared";
 import { AI_USES, type HubTab, hasAi, isHubTab } from "@/lib/hub-ia";
 import { PURPOSES } from "@/lib/studio/catalog";
 import KeysTab, { type OrgState } from "./KeysTab";
+import { LimitAlerts } from "./Limits";
 import UsageTab from "./UsageTab";
 
 const TABS = [
@@ -24,6 +25,11 @@ export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
   const [error, setError] = useState("");
   const [addText, setAddText] = useState(0); // cada clique no aviso abre o cadastro da chave de texto
 
+  const load = useCallback(async () => {
+    const r = await send<OrgState>("GET", "/api/estudio/chaves");
+    if (r.ok) { setSt(r.data); setError(""); }
+    else setError(r.error);
+  }, []);
   useEffect(() => {
     const a = new URLSearchParams(window.location.search).get("aba");
     if (isHubTab(a)) setTabState(a);
@@ -34,19 +40,15 @@ export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
     const url = new URL(window.location.href);
     url.searchParams.set("aba", t);
     window.history.replaceState(null, "", url);
+    load();
   }
-  const load = useCallback(async () => {
-    const r = await send<OrgState>("GET", "/api/estudio/chaves");
-    if (r.ok) { setSt(r.data); setError(""); }
-    else setError(r.error);
-  }, []);
   useEffect(() => { load(); }, [load]);
 
   return (
     <div className="flex-1 overflow-auto p-3 md:p-6" data-testid="hub-ia">
       <div className="max-w-5xl mx-auto space-y-4">
         <Card>
-          <p className="text-sm text-gray-100 font-semibold">As chaves daqui valem para todas as áreas e todos os projetos da conta.</p>
+          <p className="text-sm text-gray-100 font-semibold">As chaves daqui valem para todos os projetos da conta. Em cada uma você escolhe quais redes podem usar.</p>
           <dl className="mt-2 grid gap-x-6 gap-y-1.5 md:grid-cols-2 text-xs" data-testid="hub-usos">
             {AI_USES.map((u) => (
               <div key={u.purpose} className="flex gap-2">
@@ -56,6 +58,8 @@ export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
             ))}
           </dl>
         </Card>
+
+        {st && <LimitAlerts limits={st.limits} />}
 
         {st && !hasAi(st, "texto") && (
           <div data-testid="sem-chave-texto">
@@ -77,7 +81,7 @@ export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
         </nav>
 
         {tab === "chaves" && <KeysTab isAdmin={isAdmin} st={st} error={error} load={load} addText={addText} />}
-        {tab === "uso" && <UsageTab />}
+        {tab === "uso" && <UsageTab limits={st?.limits || []} />}
       </div>
     </div>
   );

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { fmtWhen, send } from "@/components/http";
+import { AREAS, type Area, type LimitT } from "@/lib/studio/areas";
 import { PURPOSES, type Purpose, SERVICES } from "@/lib/studio/catalog";
 import { Card, Notice, fmtBrl, fmtUsd } from "@/components/studio/shared";
+import { LimitBars } from "./Limits";
 
-interface Row { _id: string; at: string; purpose: string; service: string; model: string; what: string; units: number; unit: string; usd: number; brl: number; ok: boolean; error: string; house: boolean; by: string }
+interface Row { _id: string; at: string; purpose: string; service: string; model: string; what: string; units: number; unit: string; usd: number; brl: number; ok: boolean; error: string; house: boolean; areas: string[]; by: string }
 interface Group { purpose: string; service: string; model: string; house: boolean; calls: number; failed: number; units: number; unit: string; usd: number; brl: number }
 interface Report { totalUsd: number; totalBrl: number; groups: Group[]; rows: Row[]; budget: { capUsd: number; capIsDefault: boolean; spentUsd: number; reservedUsd: number; leftUsd: number; confirmAboveUsd: number; fx: { rate: number; source: string } } }
 
@@ -13,7 +15,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const svc = (s: string) => SERVICES[s]?.label || s;
 
 // Uso e custos de IA por período. O filtro fica à vista; o teto do mês aparece sempre.
-export default function UsageTab() {
+export default function UsageTab({ limits }: { limits: LimitT[] }) {
   const [period, setPeriod] = useState<"mes" | "passado" | "datas">("mes");
   const today = new Date();
   const [from, setFrom] = useState(iso(new Date(today.getFullYear(), today.getMonth(), 1)));
@@ -47,6 +49,7 @@ export default function UsageTab() {
           </div>
           {b.leftUsd <= 0 && <Notice tone="warn">O teto do mês foi atingido: novas gerações com IA ficam bloqueadas até o mês virar ou o administrador aumentar o teto. Roteiro à mão e Reel sem voz seguem funcionando.</Notice>}
           <p className="text-[11px] text-gray-500">Valores ESTIMADOS pela tabela de preços dos provedores; o valor de verdade é o do extrato de cada um. Dólar: {fmtBrl(b.fx.rate)}, {b.fx.source}. Confirmação pedida acima de {fmtUsd(b.confirmAboveUsd)} por geração.</p>
+          {limits.length > 0 && <LimitBars limits={limits} />}
           <Card title="Por provedor">
             {data.groups.length === 0 ? <p className="text-sm text-gray-500 py-4 text-center">Nenhuma chamada a provedor de IA neste período.</p> : (
               <div className="overflow-x-auto"><table className="w-full text-sm min-w-[520px]">
@@ -62,7 +65,7 @@ export default function UsageTab() {
               <ul className="divide-y divide-gray-800 text-sm">{data.rows.map((r) => (
                 <li key={r._id} className="py-1.5 flex items-center gap-2">
                   <span className="text-xs text-gray-500 w-24 shrink-0">{fmtWhen(r.at)}</span>
-                  <span className="text-gray-200 truncate flex-1" title={`${r.what} · ${svc(r.service)} ${r.model}${r.by ? ` · ${r.by}` : ""}`}>{r.what || PURPOSES[r.purpose as Purpose]?.label} <span className="text-gray-500">· {svc(r.service)}{r.house ? " (casa)" : ""}</span></span>
+                  <span className="text-gray-200 truncate flex-1" title={`${r.what} · ${svc(r.service)} ${r.model}${r.by ? ` · ${r.by}` : ""}`}>{r.what || PURPOSES[r.purpose as Purpose]?.label} <span className="text-gray-500">· {svc(r.service)}{r.house ? " (casa)" : ""} · {r.areas.map((a) => AREAS[a as Area] || a).join(", ")}</span></span>
                   {r.ok ? <span className="text-gray-300 whitespace-nowrap shrink-0">{fmtUsd(r.usd)}</span> : <span className="text-xs text-red-300 truncate max-w-[40%] shrink-0" title={r.error}>falhou: {r.error}</span>}
                 </li>
               ))}</ul>

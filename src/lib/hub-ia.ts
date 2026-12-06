@@ -1,4 +1,5 @@
 // HUB DE IA (arquivo puro: serve à casca, às telas e aos testes). As chaves são da conta inteira.
+import { allows } from "@/lib/studio/areas";
 import type { Purpose } from "@/lib/studio/catalog";
 
 export type HubTab = "chaves" | "uso";
@@ -17,6 +18,10 @@ export const AI_USES: { purpose: Purpose; areas: { area: string; what: string }[
   { purpose: "video", areas: [{ area: "Estúdio", what: "cenas do Reel com vídeo de IA" }] },
 ];
 
-/** Há chave ligada para a finalidade? (a própria ou a da casa, quando liberada) */
-export const hasAi = (st: { keys: { active: boolean; hasKey: boolean; purposes: string[] }[]; house: Record<string, string[]> }, p: Purpose) =>
-  st.keys.some((k) => k.active && k.hasKey && k.purposes.includes(p)) || (st.house[p] || []).length > 0;
+export interface AiState { keys: { service?: string; active: boolean; hasKey: boolean; purposes: string[]; areas?: string[] }[]; house: Record<string, string[]>; houseAreas?: Record<string, string[]> }
+/** Há chave ligada para a finalidade? (a própria ou a da casa). Com `areas`, só conta a liberada para todas
+ *  elas. A da casa só entra onde a conta não tem chave própria do mesmo serviço (igual ao resolveChain). */
+export const hasAi = (st: AiState, p: Purpose, areas: readonly string[] = []) => {
+  const mine = st.keys.filter((k) => k.active && k.hasKey && k.purposes.includes(p));
+  return mine.some((k) => allows(k.areas, areas)) || (st.house[p] || []).some((s) => !mine.some((k) => k.service === s) && allows(st.houseAreas?.[s], areas));
+};

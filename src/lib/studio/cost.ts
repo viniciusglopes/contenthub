@@ -3,7 +3,7 @@ import { nowMs } from "@/lib/clock";
 import { FriendlyError } from "@/lib/errors";
 import AiUsage from "@/models/AiUsage";
 import Organization from "@/models/Organization";
-import { FxRate, PlatformSettings, STUDIO_DEFAULTS } from "@/models/Platform";
+import { AiReserve, FxRate, PlatformSettings, STUDIO_DEFAULTS } from "@/models/Platform";
 import StudioJob from "@/models/StudioJob";
 import { studioFetch } from "./providers";
 import { PROVIDERS, type QuotaState, providerOfService, quotaState } from "./vozes";
@@ -53,11 +53,11 @@ export async function settings(): Promise<typeof STUDIO_DEFAULTS & { chains: Rec
   return { ...STUDIO_DEFAULTS, ...Object.fromEntries(Object.keys(STUDIO_DEFAULTS).filter((k) => typeof s?.[k] === "number").map((k) => [k, s[k]])), chains: s?.chains || {} } as any;
 }
 
-export interface UsageInput { purpose: string; service: string; model?: string; what?: string; units?: number; unit?: string; costUsd?: number; ok?: boolean; error?: string; ms?: number; house?: boolean; job?: unknown; project?: unknown; by?: string }
+export interface UsageInput { purpose: string; service: string; model?: string; what?: string; units?: number; unit?: string; costUsd?: number; ok?: boolean; error?: string; ms?: number; house?: boolean; areas?: string[]; job?: unknown; project?: unknown; by?: string }
 export async function recordUsage(org: Org, u: UsageInput, now: number = nowMs()): Promise<void> {
   const fx = await usdBrl(now);
   const costUsd = Math.max(0, u.costUsd || 0);
-  await AiUsage.create({ organization: org, at: new Date(now), purpose: u.purpose, service: u.service, model: u.model || "", what: u.what || "", units: u.units || 0, unit: u.unit || "", costUsd, costBrl: costUsd * fx.rate, fxRate: fx.rate, fxDate: fx.date, fxSource: fx.source, ok: u.ok !== false, error: (u.error || "").slice(0, 200), ms: u.ms || 0, house: Boolean(u.house), job: u.job || null, project: u.project || null, by: u.by || "" });
+  await AiUsage.create({ organization: org, at: new Date(now), purpose: u.purpose, service: u.service, model: u.model || "", what: u.what || "", units: u.units || 0, unit: u.unit || "", costUsd, costBrl: costUsd * fx.rate, fxRate: fx.rate, fxDate: fx.date, fxSource: fx.source, ok: u.ok !== false, error: (u.error || "").slice(0, 200), ms: u.ms || 0, house: Boolean(u.house), areas: u.areas?.length ? u.areas : ["sem_rede"], job: u.job || null, project: u.project || null, by: u.by || "" });
   if (u.job && costUsd) await StudioJob.updateOne({ _id: u.job as any, organization: org }, { $inc: { spentUsd: costUsd } });
 }
 
@@ -69,16 +69,17 @@ export async function spentBetween(org: Org, from: Date, to?: Date): Promise<num
 export interface Budget { capUsd: number; capIsDefault: boolean; spentUsd: number; reservedUsd: number; leftUsd: number; confirmAboveUsd: number; fx: Fx }
 /** Teto, gasto do mês e o que os trabalhos na fila ainda devem gastar (reserva). */
 export async function budgetOf(org: Org, now: number = nowMs()): Promise<Budget> {
-  const [cfg, o, spentUsd, open, fx] = await Promise.all([
+  const [cfg, o, spentUsd, open, fx, live] = await Promise.all([
     settings(),
     Organization.findById(org).select("studio").lean() as Promise<any>,
     spentBetween(org, monthStart(now)),
     StudioJob.find({ organization: org, status: { $in: ["queued", "running", "waiting"] } }).select("estimateUsd spentUsd").lean() as Promise<any[]>,
     usdBrl(now),
+    AiReserve.find({ org, job: null, until: { $gt: new Date() } }).select("usd").lean() as Promise<any[]>,
   ]);
   const own = o?.studio?.capUsd;
   const capUsd = typeof own === "number" && own >= 0 ? own : cfg.capUsd;
-  const reservedUsd = open.reduce((n, j) => n + Math.max(0, (j.estimateUsd || 0) - (j.spentUsd || 0)), 0);
+  const reservedUsd = open.reduce((n, j) => n + Math.max(0, (j.estimateUsd || 0) - (j.spentUsd || 0)), 0) + live.reduce((n, r) => n + (r.usd || 0), 0);
   return { capUsd, capIsDefault: !(typeof own === "number" && own >= 0), spentUsd, reservedUsd, leftUsd: Math.max(0, capUsd - spentUsd - reservedUsd), confirmAboveUsd: cfg.confirmAboveUsd, fx };
 }
 
@@ -121,7 +122,7 @@ export async function usageReport(org: Org, from: Date, to: Date) {
   return {
     totalUsd: byService.reduce((n: number, r: any) => n + r.usd, 0), totalBrl: byService.reduce((n: number, r: any) => n + r.brl, 0),
     groups: byService.map((r: any) => ({ ...r._id, calls: r.calls, failed: r.failed, units: r.units, unit: r.unit, usd: r.usd, brl: r.brl })),
-    rows: (rows as any[]).map((r) => ({ _id: String(r._id), at: r.at, purpose: r.purpose, service: r.service, model: r.model, what: r.what, units: r.units, unit: r.unit, usd: r.costUsd, brl: r.costBrl, fxRate: r.fxRate, ok: r.ok, error: r.error, house: r.house, by: r.by, job: r.job ? String(r.job) : null })),
+    rows: (rows as any[]).map((r) => ({ _id: String(r._id), at: r.at, purpose: r.purpose, service: r.service, model: r.model, what: r.what, units: r.units, unit: r.unit, usd: r.costUsd, brl: r.costBrl, fxRate: r.fxRate, ok: r.ok, error: r.error, house: r.house, areas: r.areas?.length ? r.areas : ["sem_rede"], by: r.by, job: r.job ? String(r.job) : null })),
   };
 }
 

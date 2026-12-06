@@ -11,6 +11,7 @@ import { newName, orgDir } from "@/lib/media/store";
 import MediaAsset from "@/models/MediaAsset";
 import StudioJob from "@/models/StudioJob";
 import { clipSeconds, costUsd, modelSpec } from "./catalog";
+import { areasOf, cleanNetworks } from "./areas";
 import { type Cred, resolveChain, runChain } from "./chain";
 import { settings } from "./cost";
 import { assertQuota, runEngine } from "./engine";
@@ -72,7 +73,7 @@ async function saveReel(job: any, lock: string, st: any, mark: (p: number, step:
   const asset: any = await MediaAsset.create({ organization: org, kind: "video", file, mime: "video/mp4", bytes, width: meta.width, height: meta.height, durationMs: meta.durationMs, fps: meta.fps, videoCodec: meta.videoCodec, audioCodec: meta.audioCodec, originalName: d.origName, originalFormat: "mp4", problems: videoProblems(meta, bytes), createdBy: job.createdBy });
   let post: any;
   try {
-    post = await createDraft({ org, name: job.createdByName || "Estúdio" }, job.project, { title: d.title, format: "reel", caption: d.caption, hashtags: d.hashtags, content: d.content, notes: d.notes, media: [asset._id], blockers: d.blockers });
+    post = await createDraft({ org, name: job.createdByName || "Estúdio" }, job.project, { title: d.title, format: "reel", caption: d.caption, hashtags: d.hashtags, content: d.content, notes: d.notes, media: [asset._id], blockers: d.blockers, redes: cleanNetworks(job.input.redes) });
   } catch (e) {
     await MediaAsset.deleteOne({ _id: asset._id, organization: org });
     await rm(final, { force: true });
@@ -107,14 +108,14 @@ async function work(job: any, lock: string): Promise<void> {
     const sector = sectorOf(kit.sector);
     const script: ReelScript = validateReel(job.input.script, sector);
     const n = script.cenas.length;
-    const chainCtx = { org, job: job._id, project: job.project, by: job.createdByName };
+    const chainCtx = { org, areas: areasOf(job.input.redes), job: job._id, project: job.project, by: job.createdByName };
     await mark(3, "Preparando");
 
     // 1) narração (uma por cena; o que já foi pago fica guardado)
     if (job.input.voz) {
       for (const [i, c] of script.cenas.entries()) {
         if (!c.narracao || st.voice[i]) continue;
-        const { result, cred } = await runChain({ ...chainCtx, purpose: "voz", what: `narração da cena ${i + 1}`, timeoutMs: 60_000 }, async (k, signal, meter) => {
+        const { result, cred } = await runChain({ ...chainCtx, purpose: "voz", units: () => ({ chars: c.narracao.length }), what: `narração da cena ${i + 1}`, timeoutMs: 60_000 }, async (k, signal, meter) => {
           const r = await VOICE[k.service](k, c.narracao, signal);
           meter.add(c.narracao.length, "caracteres", costUsd(modelSpec(k.service, "voz", k.model), { chars: c.narracao.length }));
           const file = path.join(dir, `voz_${i}.${r.ext}`);
@@ -137,7 +138,7 @@ async function work(job: any, lock: string): Promise<void> {
         images.push(path.join(orgDir(org), a.file));
       } else if (job.kind === "reel_montado" && job.input.imagensIA && c.prompt_visual) {
         if (!st.image[i]) {
-          const { result, cred } = await runChain({ ...chainCtx, purpose: "imagem", what: `imagem da cena ${i + 1}`, timeoutMs: 120_000 }, async (k, signal, meter) => {
+          const { result, cred } = await runChain({ ...chainCtx, purpose: "imagem", units: () => ({ images: 1 }), what: `imagem da cena ${i + 1}`, timeoutMs: 120_000 }, async (k, signal, meter) => {
             const buf = await IMAGE[k.service](k, imagePrompt(kitText(kit), sector, c.prompt_visual!), signal);
             meter.add(1, "imagens", costUsd(modelSpec(k.service, "imagem", k.model), { images: 1 }));
             const file = path.join(dir, `imagem_${i}.jpg`);
@@ -161,9 +162,10 @@ async function work(job: any, lock: string): Promise<void> {
     if (job.kind === "reel_ia") {
       for (const [i, c] of script.cenas.entries()) {
         if (st.video[i]) continue;
-        const { result } = await runChain({ ...chainCtx, purpose: "video", what: `vídeo da cena ${i + 1}`, timeoutMs: 60_000 }, async (k, signal, meter) => {
+        const secondsOf = (spec: ReturnType<typeof modelSpec>) => clipSeconds(spec, st.voice[i] ? durations[i] : Math.max(durations[i], speechSeconds(c.narracao)));
+        const { result } = await runChain({ ...chainCtx, purpose: "video", units: (spec) => ({ seconds: secondsOf(spec) }), what: `vídeo da cena ${i + 1}`, timeoutMs: 60_000 }, async (k, signal, meter) => {
           const spec = modelSpec(k.service, "video", k.model);
-          const seconds = clipSeconds(spec, st.voice[i] ? durations[i] : Math.max(durations[i], speechSeconds(c.narracao)));
+          const seconds = secondsOf(spec);
           const r = await VIDEO[k.service].submit(k, { prompt: imagePrompt(kitText(kit), sector, c.prompt_visual || c.titulo).replace("Fotografia vertical 9:16 para fundo de vídeo", "Vídeo vertical 9:16, movimento de câmera lento"), seconds }, signal);
           // o provedor cobra pelo pedido aceito: o custo estimado entra aqui
           meter.add(seconds, "segundos", costUsd(spec, { seconds }));
@@ -175,7 +177,7 @@ async function work(job: any, lock: string): Promise<void> {
         await mark(30 + (10 * (i + 1)) / n, `Vídeo ${i + 1} de ${n} pedido`);
       }
       let pending = 0;
-      const creds: Cred[] = await resolveChain(org, "video");
+      const creds: Cred[] = await resolveChain(org, "video", "qualquer");
       for (let i = 0; i < n; i++) {
         const v = st.video[i];
         if (v.file) continue;

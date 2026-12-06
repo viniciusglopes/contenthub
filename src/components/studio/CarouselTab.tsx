@@ -1,10 +1,12 @@
 "use client";
+/* eslint-disable react-hooks/set-state-in-effect -- trocar a rede zera a confirmação */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Sparkles, Trash2 } from "lucide-react";
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
 import type { PostT } from "@/components/posts/flow";
+import type { Network } from "@/lib/studio/areas";
 import { type CarouselScript, LIMITS, type Slide, VISUAL_MODELS, type VisualModel } from "@/lib/studio/script";
 import { Card, Count, Field, Notice, linkBtn } from "./shared";
 
@@ -29,7 +31,7 @@ export async function askScript<T>(body: Record<string, unknown>, onConfirm: (c:
 
 // Criar carrossel: tema → roteiro editável → modelo visual → gerar → revisar → salvar como rascunho.
 // Sem chave de texto o roteiro é escrito à mão e a arte sai do mesmo jeito.
-export default function CarouselTab({ project, hasText, script, setScript, onDraft, goKeys }: { project: string; hasText: boolean; script: CarouselScript | null; setScript: (s: CarouselScript | null) => void; onDraft: (post: PostT) => void; goKeys: () => void }) {
+export default function CarouselTab({ project, redes, hasText, script, setScript, onDraft, goKeys }: { project: string; redes: Network[]; hasText: boolean; script: CarouselScript | null; setScript: (s: CarouselScript | null) => void; onDraft: (post: PostT) => void; goKeys: () => void }) {
   const [tema, setTema] = useState("");
   const [objetivo, setObjetivo] = useState("");
   const [modelo, setModelo] = useState<VisualModel>("editorial");
@@ -42,6 +44,8 @@ export default function CarouselTab({ project, hasText, script, setScript, onDra
   const [provider, setProvider] = useState("");
   const [hashText, setHashText] = useState("");
 
+  // mudou a rede, mudam as chaves e o custo: a confirmação antiga não vale mais
+  useEffect(() => { setConfirm(null); setBusy((b) => (b === "roteiro" || b === "temas" ? "" : b)); }, [redes]);
   const fail = (m: string) => { setError(m); setBusy(""); };
   const edit = (s: CarouselScript) => { setScript(s); setGen(null); };
   const take = (s: CarouselScript) => { edit(s); setHashText(s.hashtags.join(" ")); };
@@ -49,11 +53,11 @@ export default function CarouselTab({ project, hasText, script, setScript, onDra
 
   function suggest() {
     setBusy("temas"); setError("");
-    askScript<{ themes: string[] }>({ project, tipo: "temas", tema }, setConfirm, (d) => { setThemes(d.themes); setBusy(""); }, fail);
+    askScript<{ themes: string[] }>({ project, redes, tipo: "temas", tema }, setConfirm, (d) => { setThemes(d.themes); setBusy(""); }, fail);
   }
   function write() {
     setBusy("roteiro"); setError("");
-    askScript<{ script: CarouselScript; provider: { service: string; house: boolean } }>({ project, tipo: "carrossel", tema, objetivo, modelo, slides: n }, setConfirm, (d) => { take(d.script); setProvider(`${d.provider.service}${d.provider.house ? " (chave da casa)" : ""}`); setBusy(""); }, fail);
+    askScript<{ script: CarouselScript; provider: { service: string; house: boolean } }>({ project, redes, tipo: "carrossel", tema, objetivo, modelo, slides: n }, setConfirm, (d) => { take(d.script); setProvider(`${d.provider.service}${d.provider.house ? " (chave da casa)" : ""}`); setBusy(""); }, fail);
   }
   const body = () => ({ ...script!, modelo, hashtags: hashText.split(/[\s,]+/).filter(Boolean) });
   async function generate() {
@@ -65,7 +69,7 @@ export default function CarouselTab({ project, hasText, script, setScript, onDra
   }
   async function saveDraft() {
     setBusy("salvar"); setError("");
-    const r = await send<{ post: PostT }>("POST", "/api/estudio/carrossel", { project, script: body(), acao: "salvar", assets: gen!.assets.map((a) => a._id) });
+    const r = await send<{ post: PostT }>("POST", "/api/estudio/carrossel", { project, redes, script: body(), acao: "salvar", assets: gen!.assets.map((a) => a._id) });
     setBusy("");
     if (!r.ok) return setError(r.error);
     setGen(null); setScript(null); setTema("");
@@ -100,7 +104,7 @@ export default function CarouselTab({ project, hasText, script, setScript, onDra
           ) : (
             <>
               <button type="button" className={primaryBtn} onClick={() => take(blankCarousel(modelo, n))} data-testid="roteiro-mao">Escrever o roteiro à mão</button>
-              <span className="text-xs text-gray-500">Para a IA escrever e sugerir temas, <button type="button" className={linkBtn} onClick={goKeys}>cadastre uma chave de texto</button>.</span>
+              <span className="text-xs text-gray-500">Para a IA escrever e sugerir temas, <button type="button" className={linkBtn} onClick={goKeys}>cadastre ou libere uma chave de texto</button>.</span>
             </>
           )}
         </div>

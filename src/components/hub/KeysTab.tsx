@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { fieldCls, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
+import type { LimitT } from "@/lib/studio/areas";
+import { AreaLimits } from "./Limits";
 import KeysManager, { type KeyT, type KeysApi } from "./KeysManager";
 import { Card, Field, Notice, fmtUsd } from "@/components/studio/shared";
 
-export interface OrgState { keys: KeyT[]; chains: Record<string, string[]>; house: Record<string, string[]>; useHouse: boolean; canManage: boolean }
+export interface OrgState { keys: KeyT[]; chains: Record<string, string[]>; house: Record<string, string[]>; useHouse: boolean; canManage: boolean; houseAreas: Record<string, string[]>; areaLimits: Record<string, number>; areaSpent: Record<string, number>; freeFirst: boolean; limits: LimitT[] }
 interface AdminState {
   settings: { capUsd: number; confirmAboveUsd: number };
   chains: Record<string, string[]>;
@@ -22,13 +24,15 @@ export default function KeysTab({ isAdmin, st, error, load, addText }: { isAdmin
     remove: async (service) => { const r = await send("DELETE", `/api/estudio/chaves?service=${service}`); await load(); return r; },
     test: async (service) => { const r = await send<{ ok: boolean; message: string }>("POST", "/api/estudio/chaves/testar", { service }); await load(); return r.ok ? { ok: r.data!.ok, message: r.data!.message } : { ok: false, message: r.error }; },
     order: async (chains) => { const r = await send("PUT", "/api/estudio/chaves", { chains }); await load(); return r; },
+    freeFirst: async (freeFirst) => { const r = await send("PUT", "/api/estudio/chaves", { freeFirst }); await load(); return r; },
   };
 
   if (error) return <Notice tone="bad">{error}</Notice>;
   if (!st) return <p className="text-sm text-gray-400 py-10 text-center">Carregando…</p>;
   return (
     <div className="space-y-6">
-      <KeysManager keys={st.keys} chains={st.chains} canManage={st.canManage} api={api} house={st.house} addText={addText} />
+      <KeysManager keys={st.keys} chains={st.chains} canManage={st.canManage} api={api} house={st.house} houseAreas={st.houseAreas} freeFirst={st.freeFirst} addText={addText} />
+      <AreaLimits limits={st.areaLimits} spent={st.areaSpent} canManage={st.canManage} save={api.save} />
       {isAdmin && <AdminStudio />}
     </div>
   );

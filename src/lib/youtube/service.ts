@@ -12,6 +12,7 @@ import { assertProject } from "@/lib/orgs";
 import { toObjectId } from "@/lib/tenant";
 import { fetchTopVideos, youtubeKey } from "@/lib/competitors/youtube";
 import { mediaPath, resolveMedia } from "@/lib/media/store";
+import type { Area } from "@/lib/studio/areas";
 import { runChain } from "@/lib/studio/chain";
 import { costUsd, modelSpec, tokensOf } from "@/lib/studio/catalog";
 import { checkBudget } from "@/lib/studio/cost";
@@ -81,11 +82,12 @@ interface Asked { needsConfirm: true; message: string; estimateUsd: number; esti
 type AskOut<T> = Asked | { needsConfirm: false; result: T; provider: string };
 
 async function ask<T>(who: Who, project: Types.ObjectId, what: string, prompt: YtPrompt, parse: (raw: string) => T, confirmed: boolean, images: TextImage[] = []): Promise<AskOut<T>> {
-  const est = await estimateFor(who.org, "texto", () => ({ inTokens: tokensOf(prompt.system + prompt.user) + images.length * 1600, outTokens: prompt.maxTokens }));
-  if (!est) throw new FriendlyError("Nenhuma chave de IA para texto está cadastrada. Cadastre em Hub de IA › Chaves de IA, ou escreva o texto à mão no campo.", 400, "chave");
+  const areas: Area[] = ["youtube"];
+  const units = () => ({ inTokens: tokensOf(prompt.system + prompt.user) + images.length * 1600, outTokens: prompt.maxTokens });
+  const est = await estimateFor(who.org, "texto", areas, units, "ou escreva o texto à mão no campo");
   const budget = await checkBudget(who.org, est.usd, confirmed);
   if (budget.needsConfirm) return { needsConfirm: true, message: budget.message, estimateUsd: budget.estimateUsd, estimateBrl: budget.estimateBrl };
-  const { result, cred } = await runChain({ org: who.org, purpose: "texto", what, project, by: who.name, timeoutMs: prompt.maxTokens > 4000 ? 240_000 : 120_000 }, async (c, signal, meter) => {
+  const { result, cred } = await runChain({ org: who.org, purpose: "texto", areas, units, what, project, by: who.name, timeoutMs: prompt.maxTokens > 4000 ? 240_000 : 120_000 }, async (c, signal, meter) => {
     const run = async (p: YtPrompt) => {
       const r = await TEXT[c.service](c, { system: p.system, user: p.user, maxTokens: p.maxTokens, images }, signal);
       meter.add(r.inTokens + r.outTokens, "tokens", costUsd(modelSpec(c.service, "texto", c.model), r));
@@ -94,7 +96,7 @@ async function ask<T>(who: Who, project: Types.ObjectId, what: string, prompt: Y
     try {
       return parse(await run(prompt));
     } catch (e) {
-      if (!(e instanceof YtInvalid)) throw e;
+      if (!(e instanceof YtInvalid) || !(await meter.more())) throw e;
       // segunda chance no mesmo provedor, dizendo o que faltou
       return parse(await run({ ...prompt, user: `${prompt.user}\n\nSua resposta anterior foi recusada: ${e.message}. Refaça seguindo o formato.` }));
     }

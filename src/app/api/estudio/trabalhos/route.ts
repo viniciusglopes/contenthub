@@ -2,6 +2,7 @@ import { json, route } from "@/lib/api";
 import { FriendlyError } from "@/lib/errors";
 import { toObjectId } from "@/lib/tenant";
 import { brl, checkBudget, usd } from "@/lib/studio/cost";
+import { assertPlanFits, withLimitLock } from "@/lib/studio/limits";
 import { kick, publicJob } from "@/lib/studio/jobs";
 import { planReel } from "@/lib/studio/studio";
 import { planCenas } from "@/lib/studio/cenas";
@@ -21,6 +22,7 @@ export const GET = route("org", async ({ org, req }) => {
 
 // Cria um trabalho de Reel: { project, kind: "reel_montado" | "reel_ia", script, voz, imagensIA, trilha, confirm }
 // ou { project, kind: "reel_cenas", template, settings (ajustes por cima do padrão), script, simular }.
+// `redes` = destino do conteúdo (decide quais chaves podem ser usadas).
 // O custo estimado é calculado ANTES; vídeo de IA sempre pede confirmação explícita; o teto mensal barra.
 export const POST = route("org", async ({ org, body, id, session }) => {
   const b = await body();
@@ -41,14 +43,17 @@ export const POST = route("org", async ({ org, body, id, session }) => {
   if (!kind) throw new FriendlyError("Diga o tipo de Reel.", 400);
   const project = id(b.project, "Projeto");
   const plan = await planReel(org, project, kind, b);
-  const check = await checkBudget(org, plan.estimateUsd, b.confirm === true);
+  const fits = async () => { const c = await checkBudget(org, plan.estimateUsd, b.confirm === true); await assertPlanFits(org, plan.input.areas, plan.keys); return c; };
+  const check = await fits();
   const mustConfirm = check.needsConfirm || (kind === "reel_ia" && b.confirm !== true);
   if (mustConfirm || b.simular === true)
     return json({ needsConfirm: mustConfirm, simulated: b.simular === true, message: plan.estimateUsd ? `Este Reel deve custar cerca de ${usd(plan.estimateUsd)} (${brl(check.estimateBrl)}). O valor é estimado: o que vale é o extrato do provedor.` : "Este Reel não usa IA paga: custo zero.", estimateUsd: plan.estimateUsd, estimateBrl: check.estimateBrl, lines: plan.lines, seconds: plan.seconds, blockers: plan.blockers, leftUsd: check.budget.leftUsd }, mustConfirm && b.simular !== true ? 409 : 200);
-  const job: any = await StudioJob.create({
+  // confere de novo e cria dentro da trava: dois pedidos ao mesmo tempo não usam o mesmo saldo
+  const create = () => StudioJob.create({
     organization: org, project, kind, title: plan.input.script.cenas[0].titulo.replace(/\*/g, "").slice(0, 120), input: plan.input, estimateUsd: plan.estimateUsd,
     createdBy: session!.user._id, createdByName: session!.user?.name || "",
   });
+  const job: any = plan.estimateUsd > 0 ? await withLimitLock(async () => { await fits(); return create(); }) : await create();
   kick();
   return json(publicJob(job), 201);
 });

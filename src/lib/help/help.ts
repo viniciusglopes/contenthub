@@ -50,7 +50,7 @@ export async function checklist(org: Org, project: Types.ObjectId): Promise<{ pr
     Post.countDocuments({ organization: org, project, status: { $in: ["scheduled", "publishing", "posted"] } }),
     Organization.findById(org).select("publishEnabled").lean(),
     budgetOf(org),
-    resolveChain(org, "texto"),
+    resolveChain(org, "texto", "qualquer"),
   ]);
   const igType = String(ig?.accountType || "").toUpperCase();
   const expired = ig?.tokenExpiresAt && new Date(ig.tokenExpiresAt).getTime() < now;

@@ -47,6 +47,7 @@ import PostDetail from "@/components/posts/PostDetail";
 import PostForm from "@/components/posts/PostForm";
 import StudioPanel from "@/components/studio/StudioPanel";
 import HubPanel from "@/components/hub/HubPanel";
+import { send } from "@/components/http";
 import { HubNav } from "@/components/hub/HubLink";
 import { type HubTab, isOldHubLink } from "@/lib/hub-ia";
 import type { CarouselScript } from "@/lib/studio/script";
@@ -231,6 +232,13 @@ export default function Home() {
     setViewState(v);
     setUrl("view", v === "calendar" ? null : v);
   }
+  // limite de IA em 80% ou 100%: o menu avisa em qualquer tela
+  const [aiAlert, setAiAlert] = useState<"" | "alerta" | "atingido">("");
+  useEffect(() => {
+    send<{ limits: { level: string }[] }>("GET", "/api/estudio/chaves").then((r) => {
+      if (r.ok) setAiAlert(r.data!.limits.some((l) => l.level === "atingido") ? "atingido" : r.data!.limits.some((l) => l.level === "alerta") ? "alerta" : "");
+    });
+  }, [view]);
   function openHub(tab: HubTab) {
     setView("hub-ia");
     setUrl("aba", tab);
@@ -793,6 +801,7 @@ export default function Home() {
           >
             <BrainCircuit size={16} />
             <span>Hub de IA</span>
+            {aiAlert && <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full ${aiAlert === "atingido" ? "bg-red-500/20 text-red-300" : "bg-amber-500/20 text-amber-200"}`} data-testid="menu-aviso-ia">{aiAlert === "atingido" ? "limite" : "80%"}</span>}
           </button>
             <MenuHelp label="Hub de IA" onClick={() => openHelp("hub-ia-chaves")} />
           </div>

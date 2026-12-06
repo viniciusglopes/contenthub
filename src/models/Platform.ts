@@ -10,6 +10,11 @@ const HouseCredentialSchema = new Schema(
     purposes: { type: [String], default: [] },
     models: { type: Map, of: String, default: {} },
     active: { type: Boolean, default: true },
+    // Quem pode usar: redes de destino liberadas (vazio = todas as áreas), limite mensal em reais
+    // (null = sem limite próprio) e "é do plano grátis", só quando o dono confirma.
+    areas: { type: [String], default: [] },
+    limitBrl: { type: Number, default: null },
+    freePlan: { type: Boolean, default: false },
     lastTest: { at: { type: Date, default: null }, ok: { type: Boolean, default: false }, message: { type: String, default: "" } },
   },
   { timestamps: true }
@@ -32,6 +37,15 @@ const PlatformSettingsSchema = new Schema(
   { timestamps: true, minimize: false }
 );
 export const PlatformSettings = mongoose.models.PlatformSettings || mongoose.model("PlatformSettings", PlatformSettingsSchema);
+
+// Reserva de gasto de IA: vive só enquanto a chamada está no ar (src/lib/studio/limits.ts). Some sozinha.
+const AiReserveSchema = new Schema({
+  org: { type: Schema.Types.ObjectId, required: true }, service: String, house: Boolean, areas: [String], usd: Number,
+  job: { type: Schema.Types.ObjectId, default: null }, until: { type: Date, required: true, expires: 0 },
+});
+export const AiReserve = mongoose.models.AiReserve || mongoose.model("AiReserve", AiReserveSchema);
+const AiLockSchema = new Schema({ _id: { type: String, required: true }, token: String, until: Date });
+export const AiLock = mongoose.models.AiLock || mongoose.model("AiLock", AiLockSchema);
 
 // Cotação do dólar por dia (PTAX de venda do Banco Central).
 const FxRateSchema = new Schema({ date: { type: String, required: true, unique: true }, rate: { type: Number, required: true }, source: { type: String, default: "" }, fetchedAt: { type: Date, default: null } });

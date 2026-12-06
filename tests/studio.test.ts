@@ -182,7 +182,7 @@ describe("cadeia de provedores com fallback em sequência", () => {
     await saveKey(A, { chains: { texto: ["anthropic", "google", "openai"] } });
     fake.fail.anthropic = 402;
     fake.delay.google = 400;
-    const ctx = { org: A.org._id, purpose: "texto" as const, what: "teste", timeoutMs: 120 };
+    const ctx = { org: A.org._id, purpose: "texto" as const, units: () => ({}), what: "teste", timeoutMs: 120 };
     const { TEXT } = await import("@/lib/studio/providers");
     const out = await runChain(ctx, async (c, signal, meter) => {
       const r = await TEXT[c.service](c, { system: "s", user: "u", maxTokens: 50 }, signal);
@@ -360,7 +360,7 @@ describe("custo, teto e confirmação", () => {
     expect(fake.count("anthropic", "text")).toBe(1); // a 2ª nem saiu
     // gasto já acima do teto: a trava dura segura até dentro da cadeia
     await AiUsage.create({ organization: A.org._id, at: new Date(), purpose: "video", service: "runway", costUsd: 1, costBrl: 5, fxRate: 5 });
-    const hard = await runChain({ org: A.org._id, purpose: "texto", what: "teste" }, async () => "x").catch((e) => e);
+    const hard = await runChain({ org: A.org._id, purpose: "texto", units: () => ({}), what: "teste" }, async () => "x").catch((e) => e);
     expect(hard.status).toBe(402);
     // a BETA, com o teto padrão, segue gerando
     await saveKey(B, key("anthropic"));

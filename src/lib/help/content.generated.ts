@@ -126,11 +126,15 @@ export const ARTICLES: Article[] = [
   {
     "id": "chaves-e-integracoes",
     "title": "Chaves de IA, integrações e teto de gasto",
-    "summary": "Onde cadastrar as chaves de IA, como funciona o teto do mês e onde ver o gasto.",
+    "summary": "Onde cadastrar as chaves de IA, quem pode usar cada uma, os limites do mês e onde ver o gasto.",
     "order": 9,
     "admin": false,
     "tags": [
       "hub de ia",
+      "limite",
+      "reais",
+      "quem pode usar",
+      "grátis",
       "ia",
       "chave",
       "anthropic",
@@ -140,7 +144,7 @@ export const ARTICLES: Article[] = [
       "teto",
       "integrações"
     ],
-    "body": "# Chaves de IA e teto de gasto\n\nAs chaves ficam no **Hub de IA**, no menu principal, e valem para **todas as áreas e todos os projetos** da conta:\n\n- **Texto**: temas e roteiros do Estúdio; etapas do YouTube, da nota do nicho ao briefing da thumbnail.\n- **Voz**: narração do Reel e do Reel com cenas.\n- **Imagem**: fundo das cenas do Reel.\n- **Vídeo**: cenas do Reel com vídeo de IA.\n\nSem chave nenhuma o Estúdio já funciona: você escreve o roteiro e o sistema faz a arte e o vídeo. A IA entra para **escrever roteiros**, **narrar** (Reel comum) e **gerar imagem ou vídeo**.\n\n## Cadastrar uma chave\n\n1. No menu, clique em **Hub de IA** e fique na aba **Chaves de IA**.\n2. Escolha o serviço, cole a chave e marque para que ela serve (texto, voz, imagem, vídeo).\n3. Clique em **Testar**.\n\n**O que você deve ver:** \"Chave funcionando\". A chave fica guardada criptografada e não volta para a tela.\n\nSe tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta primeiro; se uma falhar, a próxima tenta.\n\n## Teto do mês\n\n- Cada conta tem um **teto mensal** de gasto com IA (padrão de US$ 5). Só o administrador da plataforma muda.\n- Antes de uma geração paga aparece o custo estimado; acima de um valor pequeno, você confirma.\n- Bateu o teto, as gerações com IA param até o mês virar.\n\n## Onde ver o gasto\n\n**Hub de IA**, aba **Uso e custos**: cada chamada com serviço, modelo, custo em dólar e em real (cotação do dia).\n\n> O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.\n\n## Outras integrações\n\n- [YouTube](artigo:youtube) e [Pexels](artigo:pexels).\n- Instagram: [Token do Instagram](artigo:token-instagram). Anúncios: [Token da Meta para Tráfego](artigo:token-meta-ads)."
+    "body": "# Chaves de IA e teto de gasto\n\nAs chaves ficam no **Hub de IA**, no menu principal, e valem para **todos os projetos** da conta. Em cada chave você escolhe quais redes podem usar:\n\n- **Texto**: temas e roteiros do Estúdio; etapas do YouTube, da nota do nicho ao briefing da thumbnail.\n- **Voz**: narração do Reel e do Reel com cenas.\n- **Imagem**: fundo das cenas do Reel.\n- **Vídeo**: cenas do Reel com vídeo de IA.\n\nSem chave nenhuma o Estúdio já funciona: você escreve o roteiro e o sistema faz a arte e o vídeo. A IA entra para **escrever roteiros**, **narrar** (Reel comum) e **gerar imagem ou vídeo**.\n\n## Cadastrar uma chave\n\n1. No menu, clique em **Hub de IA** e fique na aba **Chaves de IA**.\n2. Escolha o serviço, cole a chave e marque para que ela serve (texto, voz, imagem, vídeo).\n3. Clique em **Testar**.\n\n**O que você deve ver:** \"Chave funcionando\". A chave fica guardada criptografada e não volta para a tela.\n\nSe tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta primeiro; se uma falhar, a próxima liberada para a mesma rede tenta.\n\n## Quem pode usar cada chave\n\n1. Na chave, clique em **Editar**.\n2. Em **Quem pode usar**, deixe **Todas as áreas** ou marque **Só estas** e escolha: YouTube, Instagram, TikTok, Facebook, X ou Sem rede definida.\n3. Clique em **Salvar**.\n\n- Vale a **rede para onde o conteúdo vai**, não a tela aberta. No Estúdio você escolhe em **Para quais redes**; o módulo YouTube conta sempre como YouTube.\n- Post para duas redes só usa chave liberada para **as duas**.\n- Se a chave falhar ou bater o limite, o sistema nunca usa uma chave de outra rede: ele avisa.\n\n## Limites em reais\n\n- **Por IA**: campo **Limite por mês (R$)** dentro da chave.\n- **Por rede**: quadro **Limite por rede**, na mesma aba.\n- Vazio quer dizer sem limite. O valor é **estimado** pela tabela de preços, e o sistema confere antes de gerar.\n- Post para duas redes conta inteiro no limite das duas.\n- Em **80%** e em **100%** aparece um aviso no Hub e no menu.\n\n## Grátis primeiro\n\nEm **Ordem das IAs**, **Grátis primeiro** tenta antes as chaves que você marcou como **plano grátis** (só Azure Speech e Google Text-to-Speech têm essa opção). Chave sem marcar conta como paga. Em **Manual** vale só a ordem das setas. A voz escolhida num padrão de vídeo não muda.\n\n## Teto do mês\n\n- Cada conta tem um **teto mensal** de gasto com IA (padrão de US$ 5). Só o administrador da plataforma muda.\n- Antes de uma geração paga aparece o custo estimado; acima de um valor pequeno, você confirma.\n- Bateu o teto, as gerações com IA param até o mês virar.\n\n## Onde ver o gasto\n\n**Hub de IA**, aba **Uso e custos**: cada chamada com serviço, modelo, custo em dólar e em real (cotação do dia).\n\n> O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.\n\n## Outras integrações\n\n- [YouTube](artigo:youtube) e [Pexels](artigo:pexels).\n- Instagram: [Token do Instagram](artigo:token-instagram). Anúncios: [Token da Meta para Tráfego](artigo:token-meta-ads)."
   },
   {
     "id": "estudio",
@@ -762,7 +766,7 @@ export const SCREENS: Screen[] = [
     "width": 1280,
     "height": 800,
     "steps": [
-      "**Hub de IA**: vale para todas as áreas (Estúdio, YouTube) e todos os projetos.",
+      "**Hub de IA**: vale para todos os projetos; em cada chave você escolhe quais redes podem usar e o limite em reais.",
       "**Chaves de IA**: as chaves da sua conta (texto, voz, imagem e vídeo).",
       "**Adicionar chave**: escolha o provedor e cole a chave. Ela fica guardada criptografada."
     ]
@@ -779,7 +783,7 @@ export const SCREENS: Screen[] = [
     "width": 1280,
     "height": 800,
     "steps": [
-      "**Uso e custos**: o gasto por provedor e por tipo.",
+      "**Uso e custos**: o gasto por provedor e por tipo, e quanto falta para cada limite.",
       "**Período**: este mês, mês passado ou datas suas."
     ]
   },

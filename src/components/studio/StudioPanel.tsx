@@ -5,12 +5,15 @@ import { useCallback, useEffect, useState } from "react";
 import { Clapperboard, Film, GalleryHorizontalEnd, LayoutTemplate, Library, Mic, Palette } from "lucide-react";
 import { send } from "@/components/http";
 import type { PostT, ProjectLite } from "@/components/posts/flow";
-import { hasAi } from "@/lib/hub-ia";
+import { HubText } from "@/components/hub/HubLink";
+import { type AiState, hasAi } from "@/lib/hub-ia";
+import { type Network, areasOf } from "@/lib/studio/areas";
 import { PURPOSE_KEYS } from "@/lib/studio/catalog";
 import type { CarouselScript } from "@/lib/studio/script";
 import CarouselTab from "./CarouselTab";
 import BibliotecaTab from "./BibliotecaTab";
 import CenasTab from "./CenasTab";
+import Destino from "./Destino";
 import KitTab from "./KitTab";
 import PadroesTab from "./PadroesTab";
 import ReelTab, { JOB_ACTIVE, type JobT } from "./ReelTab";
@@ -32,7 +35,8 @@ type Tab = (typeof TABS)[number]["id"];
 // ContentHub (menu, projeto selecionado) e a aba fica no link (?view=estudio&aba=reel).
 export default function StudioPanel({ projects, selectedProject, onSelectProject, carousel, setCarousel, goKeys, onDraft, onOpenPost }: { projects: ProjectLite[]; selectedProject: string; onSelectProject: (id: string) => void; carousel: CarouselScript | null; setCarousel: (s: CarouselScript | null) => void; goKeys: () => void; onDraft: (post: PostT) => void; onOpenPost: (id: string) => void }) {
   const [tab, setTabState] = useState<Tab>("carrossel");
-  const [ai, setAi] = useState<Record<string, boolean>>({});
+  const [aiState, setAiState] = useState<AiState | null>(null);
+  const [redes, setRedes] = useState<Network[]>(["instagram"]);
   const [jobs, setJobs] = useState<JobT[]>([]);
   const [savedPost, setSavedPost] = useState<PostT | null>(null);
   const project = projects.some((p) => p._id === selectedProject) ? selectedProject : projects[0]?._id || "";
@@ -55,9 +59,12 @@ export default function StudioPanel({ projects, selectedProject, onSelectProject
 
   // quais finalidades têm provedor (chave própria ou da casa): decide o que a tela oferece
   const loadAi = useCallback(async () => {
-    const r = await send<{ keys: { active: boolean; hasKey: boolean; purposes: string[] }[]; house: Record<string, string[]> }>("GET", "/api/estudio/chaves");
-    if (r.ok) setAi(Object.fromEntries(PURPOSE_KEYS.map((p) => [p, hasAi(r.data!, p)])));
+    const r = await send<AiState>("GET", "/api/estudio/chaves");
+    if (r.ok) setAiState(r.data);
   }, []);
+  const ai: Record<string, boolean> = Object.fromEntries(PURPOSE_KEYS.map((p) => [p, Boolean(aiState && hasAi(aiState, p, areasOf(redes)))]));
+  // tem chave, mas não para as redes escolhidas
+  const blocked = PURPOSE_KEYS.filter((p) => aiState && !ai[p] && hasAi(aiState, p));
   const loadJobs = useCallback(async () => {
     const r = await send<JobT[]>("GET", "/api/estudio/trabalhos");
     if (!r.ok) return;
@@ -102,14 +109,15 @@ export default function StudioPanel({ projects, selectedProject, onSelectProject
 
         {news.map((j) => (
           <Notice key={j._id} tone={j.status === "done" ? "ok" : "bad"} onClose={() => seen(j._id)}>
-            {j.status === "done" ? <>O Reel “{j.title}” ficou pronto e está nos rascunhos. {j.post && <button type="button" className={`${linkBtn} !text-green-100`} onClick={() => { seen(j._id); onOpenPost(j.post!); }}>Ver rascunho</button>}</> : <>O Reel “{j.title}” não deu certo: {j.error}</>}
+            {j.status === "done" ? <>O Reel “{j.title}” ficou pronto e está nos rascunhos. {j.post && <button type="button" className={`${linkBtn} !text-green-100`} onClick={() => { seen(j._id); onOpenPost(j.post!); }}>Ver rascunho</button>}</> : <>O Reel “{j.title}” não deu certo: <HubText text={j.error} /></>}
           </Notice>
         ))}
         {savedPost && <Notice tone="ok" onClose={() => setSavedPost(null)}>Carrossel salvo como rascunho para amanhã às 09:00. <button type="button" className={`${linkBtn} !text-green-100`} onClick={() => { onOpenPost(savedPost._id); setSavedPost(null); }}>Abrir o rascunho</button></Notice>}
 
-        {tab === "carrossel" && <CarouselTab key={project} project={project} hasText={Boolean(ai.texto)} script={carousel} setScript={setCarousel} onDraft={(p) => { setSavedPost(p); onDraft(p); }} goKeys={goKeys} />}
-        {tab === "reel" && <ReelTab key={project} project={project} ai={ai} carousel={carousel} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goKeys={goKeys} />}
-        {tab === "cenas" && <CenasTab key={project} project={project} ai={ai} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goTab={setTab} goKeys={goKeys} />}
+        {["carrossel", "reel", "cenas"].includes(tab) && <Destino redes={redes} setRedes={setRedes} blocked={blocked} />}
+        {tab === "carrossel" && <CarouselTab key={project} project={project} redes={redes} hasText={Boolean(ai.texto)} script={carousel} setScript={setCarousel} onDraft={(p) => { setSavedPost(p); onDraft(p); }} goKeys={goKeys} />}
+        {tab === "reel" && <ReelTab key={project} project={project} redes={redes} ai={ai} carousel={carousel} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goKeys={goKeys} />}
+        {tab === "cenas" && <CenasTab key={project} project={project} redes={redes} ai={ai} jobs={jobs} onJobs={loadJobs} onOpenPost={onOpenPost} goTab={setTab} goKeys={goKeys} />}
         {tab === "padroes" && <PadroesTab key={project} project={project} />}
         {tab === "vozes" && <VozesTab key={project} projects={projects} project={project} goKeys={goKeys} />}
         {tab === "biblioteca" && <BibliotecaTab />}

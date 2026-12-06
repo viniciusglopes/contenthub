@@ -22,6 +22,8 @@ const AiUsageSchema = new Schema(
     ms: { type: Number, default: 0 },
     /** chave da casa (da plataforma) usada porque o cliente não tem a própria */
     house: { type: Boolean, default: false },
+    /** redes de destino do conteúdo (ou "sem_rede"); linhas antigas não têm */
+    areas: { type: [String], default: undefined },
     job: { type: Schema.Types.ObjectId, ref: "StudioJob", default: null },
     project: { type: Schema.Types.ObjectId, ref: "Project", default: null },
     by: { type: String, default: "" },

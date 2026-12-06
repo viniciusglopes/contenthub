@@ -1,6 +1,7 @@
 import { json, route } from "@/lib/api";
 import { publicCredentials, sealCredentials } from "@/lib/crypto";
 import { FriendlyError } from "@/lib/errors";
+import { isService } from "@/lib/studio/catalog";
 import ApiCredential from "@/models/ApiCredential";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,18 +16,25 @@ function toPublic(doc: any) {
 
 const serviceName = (v: unknown) => (/^[a-z0-9_-]{2,40}$/.test(String(v || "")) ? String(v) : "");
 
+// Chave de IA cuidada pelo Hub de IA (tem finalidade, áreas e limite): só o dono mexe, também por aqui.
+// Senão um membro apagaria a chave restrita e a regra de quem pode usar cairia.
+const hubGuard = (doc: any, canManage: boolean) => {
+  if (doc && isService(doc.service) && doc.purposes?.length && !canManage) throw new FriendlyError("Só o dono da conta altera chaves de IA.", 403);
+};
+
 export const GET = route("org", async ({ org }) => {
   const credentials = await ApiCredential.find({ organization: org }).sort({ service: 1 }).lean();
   return json(credentials.map(toPublic));
 });
 
-export const POST = route("org", async ({ org, body }) => {
+export const POST = route("org", async ({ org, body, session }) => {
   const { service: rawService, label, credentials, active } = await body();
   const service = serviceName(rawService);
   if (!service || !label) throw new FriendlyError("Escolha o serviço antes de salvar.", 400);
   const sealed = sealCredentials(credentials && typeof credentials === "object" ? credentials : {});
 
   const existing = await ApiCredential.findOne({ organization: org, service });
+  hubGuard(existing, session!.canManage);
   if (existing) {
     existing.label = String(label);
     // Campo em branco = manter o que já está gravado.
@@ -45,9 +53,10 @@ export const POST = route("org", async ({ org, body }) => {
   return json(toPublic(doc), 201);
 });
 
-export const DELETE = route("org", async ({ org, req }) => {
+export const DELETE = route("org", async ({ org, req, session }) => {
   const service = serviceName(req.nextUrl.searchParams.get("service"));
   if (!service) throw new FriendlyError("Serviço não informado.", 400);
+  hubGuard(await ApiCredential.findOne({ organization: org, service }).lean(), session!.canManage);
   await ApiCredential.deleteOne({ organization: org, service });
   return json({ ok: true });
 });

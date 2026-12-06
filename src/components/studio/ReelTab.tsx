@@ -1,9 +1,11 @@
 "use client";
+/* eslint-disable react-hooks/set-state-in-effect -- trocar a rede zera a estimativa */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clapperboard, Film, ImagePlus, Music, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { fmtWhen, send } from "@/components/http";
+import type { Network } from "@/lib/studio/areas";
 import { type CarouselScript, LIMITS, type ReelScript, type Scene, carouselToReel } from "@/lib/studio/script";
 import { type Confirm, askScript } from "./CarouselTab";
 import { Card, Count, Field, Notice, fmtBrl, fmtUsd, linkBtn, uploadRaw } from "./shared";
@@ -19,7 +21,7 @@ const blank = (n: number): ReelScript => ({ cenas: Array.from({ length: n }, (_,
 // Criar Reel em dois níveis: "montado" (nosso: texto animado, legenda queimada, imagens suas ou
 // cenas só com texto; funciona sem chave nenhuma) e "com vídeo de IA" (pago, com custo estimado
 // e confirmação antes). O trabalho roda em segundo plano e vira rascunho de post.
-export default function ReelTab({ project, ai, carousel, jobs, onJobs, onOpenPost, goKeys }: { project: string; ai: Record<string, boolean>; carousel: CarouselScript | null; jobs: JobT[]; onJobs: () => void; onOpenPost: (id: string) => void; goKeys: () => void }) {
+export default function ReelTab({ project, redes, ai, carousel, jobs, onJobs, onOpenPost, goKeys }: { project: string; redes: Network[]; ai: Record<string, boolean>; carousel: CarouselScript | null; jobs: JobT[]; onJobs: () => void; onOpenPost: (id: string) => void; goKeys: () => void }) {
   const [kind, setKind] = useState<Kind>("reel_montado");
   const [tema, setTema] = useState("");
   const [n, setN] = useState(5);
@@ -38,6 +40,8 @@ export default function ReelTab({ project, ai, carousel, jobs, onJobs, onOpenPos
   const trilhaRef = useRef<HTMLInputElement>(null);
   const target = useRef(0);
 
+  // mudou a rede, mudam as chaves e o custo: a estimativa e a confirmação antigas não valem mais
+  useEffect(() => { setSim(null); setConfirm(null); setBusy((b) => (b === "roteiro" ? "" : b)); }, [redes]);
   const fail = (m: string) => { setError(m); setBusy(""); };
   const edit = (s: ReelScript | null) => { setScriptRaw(s); setSim(null); setStarted(false); };
   const take = (s: ReelScript) => { edit(s); setHashText(s.hashtags.join(" ")); setImages({}); };
@@ -47,10 +51,10 @@ export default function ReelTab({ project, ai, carousel, jobs, onJobs, onOpenPos
 
   function write() {
     setBusy("roteiro"); setError("");
-    askScript<{ script: ReelScript }>({ project, tipo: "reel", tema, cenas: n, visual: wantsVisual }, setConfirm, (d) => { take(d.script); setBusy(""); }, fail);
+    askScript<{ script: ReelScript }>({ project, redes, tipo: "reel", tema, cenas: n, visual: wantsVisual }, setConfirm, (d) => { take(d.script); setBusy(""); }, fail);
   }
   const body = (extra: Record<string, unknown> = {}) => ({
-    project, kind, voz, imagensIA: !isIa && imagensIA, trilha: trilha?._id || null,
+    project, redes, kind, voz, imagensIA: !isIa && imagensIA, trilha: trilha?._id || null,
     script: { ...script!, hashtags: hashText.split(/[\s,]+/).filter(Boolean), cenas: script!.cenas.map((c, i) => ({ ...c, imagem: !isIa && images[i] ? images[i]._id : undefined })) },
     ...extra,
   });
@@ -123,7 +127,7 @@ export default function ReelTab({ project, ai, carousel, jobs, onJobs, onOpenPos
           {ai.texto && <button type="button" className={primaryBtn} disabled={busy !== "" || tema.trim().length < 4} onClick={write}><Sparkles size={14} className="inline -mt-0.5 mr-1" />{busy === "roteiro" ? "Escrevendo…" : "Escrever roteiro com IA"}</button>}
           <button type="button" className={ai.texto ? linkBtn : primaryBtn} onClick={() => take(blank(n))} data-testid="reel-mao">{ai.texto ? "Escrever à mão" : "Escrever o roteiro à mão"}</button>
           {carousel && <button type="button" className={linkBtn} onClick={() => take(carouselToReel(carousel))} data-testid="reel-do-carrossel">Aproveitar o roteiro do carrossel</button>}
-          {!ai.texto && <span className="text-xs text-gray-500">Para a IA escrever, <button type="button" className={linkBtn} onClick={goKeys}>cadastre uma chave de texto</button>.</span>}
+          {!ai.texto && <span className="text-xs text-gray-500">Para a IA escrever, <button type="button" className={linkBtn} onClick={goKeys}>cadastre ou libere uma chave de texto</button>.</span>}
         </div>
         {confirm && <div className="mt-3"><Notice tone="warn" onClose={() => { setConfirm(null); setBusy(""); }}>{confirm.message} <button type="button" className={`${ghostBtn} ml-2`} onClick={confirm.run}>Confirmar e gerar</button></Notice></div>}
 
@@ -164,8 +168,8 @@ export default function ReelTab({ project, ai, carousel, jobs, onJobs, onOpenPos
       {script && (
         <Card title="2. Som e imagem">
           <div className="space-y-2 text-sm text-gray-200">
-            <label className={`flex items-start gap-2 ${ai.voz ? "" : "opacity-60"}`}><input type="checkbox" className="mt-1" checked={voz} disabled={!ai.voz} onChange={(e) => { setVoz(e.target.checked); setSim(null); }} /><span>Narrar com voz de IA <span className="block text-xs text-gray-500">{ai.voz ? "Pago por caractere. Sem marcar, o Reel sai sem voz, com a legenda na tela." : "Sem chave de voz: o Reel sai sem voz, com a legenda na tela."}</span></span></label>
-            {!isIa && <label className={`flex items-start gap-2 ${ai.imagem ? "" : "opacity-60"}`}><input type="checkbox" className="mt-1" checked={imagensIA} disabled={!ai.imagem} onChange={(e) => { setImagensIA(e.target.checked); setSim(null); }} /><span>Gerar imagem de fundo por IA nas cenas sem imagem <span className="block text-xs text-gray-500">{ai.imagem ? "Paga por imagem. Em setor regulado fica desligada até o administrador liberar." : "Sem chave de imagem: a cena sem imagem usa o fundo da marca."}</span></span></label>}
+            <label className={`flex items-start gap-2 ${ai.voz ? "" : "opacity-60"}`}><input type="checkbox" className="mt-1" checked={voz} disabled={!ai.voz && !voz} onChange={(e) => { setVoz(e.target.checked); setSim(null); }} /><span>Narrar com voz de IA <span className="block text-xs text-gray-500">{ai.voz ? "Pago por caractere. Sem marcar, o Reel sai sem voz, com a legenda na tela." : "Sem chave de voz: o Reel sai sem voz, com a legenda na tela."}</span></span></label>
+            {!isIa && <label className={`flex items-start gap-2 ${ai.imagem ? "" : "opacity-60"}`}><input type="checkbox" className="mt-1" checked={imagensIA} disabled={!ai.imagem && !imagensIA} onChange={(e) => { setImagensIA(e.target.checked); setSim(null); }} /><span>Gerar imagem de fundo por IA nas cenas sem imagem <span className="block text-xs text-gray-500">{ai.imagem ? "Paga por imagem. Em setor regulado fica desligada até o administrador liberar." : "Sem chave de imagem: a cena sem imagem usa o fundo da marca."}</span></span></label>}
             <div className="flex items-center gap-2 flex-wrap">
               <Music size={14} className="text-gray-400" />
               {trilha ? <span className="text-xs bg-gray-800 rounded-full pl-3 pr-1.5 py-1 flex items-center gap-1.5 max-w-full"><span className="truncate">{trilha.name}</span><button type="button" onClick={() => setTrilha(null)} aria-label="Tirar a trilha" className="text-gray-400 hover:text-white"><X size={12} /></button></span> : <button type="button" className={ghostBtn} disabled={busy === "trilha"} onClick={() => trilhaRef.current?.click()}>{busy === "trilha" ? "Enviando…" : "Enviar trilha (opcional)"}</button>}
