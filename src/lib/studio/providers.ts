@@ -76,23 +76,25 @@ function interactionPart(r: any, type: string): any {
 }
 
 // ---------- TEXTO ----------
-export interface TextRequest { system: string; user: string; maxTokens: number }
+/** `images`: imagens anexadas ao pedido (ex.: thumbnails de concorrente no módulo YouTube), em base64. */
+export interface TextImage { mime: "image/jpeg" | "image/png" | "image/webp"; data: string }
+export interface TextRequest { system: string; user: string; maxTokens: number; images?: TextImage[] }
 export interface TextResult { text: string; inTokens: number; outTokens: number }
 export const TEXT: Record<string, (k: Key, r: TextRequest, signal?: AbortSignal) => Promise<TextResult>> = {
   async anthropic(k, r, signal) {
     // sem temperature/top_p: os modelos atuais recusam valor diferente do padrão
-    const d = await post("https://api.anthropic.com/v1/messages", anthropicH(k), { model: k.model, max_tokens: r.maxTokens, system: r.system, messages: [{ role: "user", content: r.user }] }, signal);
+    const d = await post("https://api.anthropic.com/v1/messages", anthropicH(k), { model: k.model, max_tokens: r.maxTokens, system: r.system, messages: [{ role: "user", content: r.images?.length ? [...r.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: r.user }] : r.user }] }, signal);
     if (d.stop_reason === "refusal") throw new ProviderError("recusado", "o modelo recusou o pedido");
     const text = (d.content || []).filter((c: any) => c?.type === "text").map((c: any) => c.text).join("");
     return { text: String(need(text, "texto")), inTokens: d.usage?.input_tokens ?? tokensOf(r.system + r.user), outTokens: d.usage?.output_tokens ?? tokensOf(text) };
   },
   async google(k, r, signal) {
-    const d = await post(`${GOOGLE}/models/${encodeURIComponent(k.model)}:generateContent`, googleH(k), { contents: [{ role: "user", parts: [{ text: r.user }] }], systemInstruction: { parts: [{ text: r.system }] }, generationConfig: { maxOutputTokens: r.maxTokens * 2 } }, signal);
+    const d = await post(`${GOOGLE}/models/${encodeURIComponent(k.model)}:generateContent`, googleH(k), { contents: [{ role: "user", parts: [...(r.images || []).map((i) => ({ inline_data: { mime_type: i.mime, data: i.data } })), { text: r.user }] }], systemInstruction: { parts: [{ text: r.system }] }, generationConfig: { maxOutputTokens: r.maxTokens * 2 } }, signal);
     const text = (d.candidates?.[0]?.content?.parts || []).map((p: any) => p?.text || "").join("");
     return { text: String(need(text, "texto")), inTokens: d.usageMetadata?.promptTokenCount ?? tokensOf(r.system + r.user), outTokens: d.usageMetadata?.candidatesTokenCount ?? tokensOf(text) };
   },
   async openai(k, r, signal) {
-    const d = await post("https://api.openai.com/v1/responses", bearer(k), { model: k.model, instructions: r.system, input: r.user }, signal);
+    const d = await post("https://api.openai.com/v1/responses", bearer(k), { model: k.model, instructions: r.system, input: r.images?.length ? [{ role: "user", content: [...r.images.map((i) => ({ type: "input_image", image_url: `data:${i.mime};base64,${i.data}` })), { type: "input_text", text: r.user }] }] : r.user }, signal);
     const text = (d.output || []).filter((o: any) => o?.type === "message").flatMap((o: any) => o.content || []).filter((c: any) => c?.type === "output_text").map((c: any) => c.text).join("");
     return { text: String(need(text, "texto")), inTokens: d.usage?.input_tokens ?? tokensOf(r.system + r.user), outTokens: d.usage?.output_tokens ?? tokensOf(text) };
   },

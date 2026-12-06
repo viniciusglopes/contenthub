@@ -198,6 +198,10 @@ export function youtubeMockFetch(now: () => number = Date.now): FetchLike {
       const pl = u.searchParams.get("playlistId") || "";
       return ok({ items: Array.from({ length: 10 }, (_, i) => ({ contentDetails: { videoId: `${pl.slice(2, 6)}vid${i}`, videoPublishedAt: new Date(now() - (i * 3 + 1) * 86_400_000).toISOString() } })) });
     }
+    if (ep === "search") {
+      const ch = u.searchParams.get("channelId") || "";
+      return ok({ items: Array.from({ length: 10 }, (_, i) => ({ id: { kind: "youtube#video", videoId: `${ch.slice(2, 6)}top${i}` } })) });
+    }
     if (ep === "videos") {
       const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
       return ok({

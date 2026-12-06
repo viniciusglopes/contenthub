@@ -114,3 +114,42 @@ export async function fetchYoutubeChannel(ref: string, key: string): Promise<You
   }));
   return snap;
 }
+
+export interface TopVideo { videoId: string; title: string; views: number; duration: string; publishedAt: string; thumbnail: string }
+const clock = (sec: number) => {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+};
+
+/**
+ * Os 10 vídeos MAIS VISTOS de um canal (o filtro "Populares" da aba Vídeos), para o módulo YouTube.
+ * search.list com order=viewCount custa 100 unidades da cota (as outras chamadas, 1 cada): cerca
+ * de 102 por canal, então a cota grátis de 10.000/dia aguenta umas 90 leituras.
+ */
+export async function fetchTopVideos(ref: string, key: string): Promise<{ channelId: string; title: string; handle: string; subscribers: number | null; videos: TopVideo[]; units: number }> {
+  const r = parseYoutubeRef(ref);
+  if (!r) throw new FriendlyError("Confira o canal do YouTube: use o @ do canal ou o link dele.", 400, "ref");
+  const ch = await call("channels", { part: "snippet,statistics", ...(r.id ? { id: r.id } : { forHandle: `@${r.handle}` }) }, key);
+  const c = ch.items?.[0];
+  if (!c) throw new FriendlyError("Não achei esse canal no YouTube. Confira o @.", 404, "ref");
+  const found = await call("search", { part: "id", channelId: c.id, order: "viewCount", type: "video", maxResults: "10" }, key);
+  const ids = (found.items || []).map((i: any) => i.id?.videoId).filter(Boolean);
+  const vids = ids.length ? await call("videos", { part: "snippet,statistics,contentDetails", id: ids.join(",") }, key) : { items: [] };
+  const videos: TopVideo[] = (vids.items || []).map((v: any) => ({
+    videoId: v.id,
+    title: v.snippet?.title || "",
+    views: Number(v.statistics?.viewCount ?? 0),
+    duration: clock(iso8601Seconds(v.contentDetails?.duration)),
+    publishedAt: String(v.snippet?.publishedAt || "").slice(0, 10),
+    thumbnail: v.snippet?.thumbnails?.high?.url || v.snippet?.thumbnails?.medium?.url || v.snippet?.thumbnails?.default?.url || "",
+  }));
+  videos.sort((a, b) => b.views - a.views);
+  return {
+    channelId: c.id,
+    title: c.snippet?.title || "",
+    handle: c.snippet?.customUrl || (r.handle ? `@${r.handle}` : ""),
+    subscribers: c.statistics?.hiddenSubscriberCount === true ? null : Number(c.statistics?.subscriberCount ?? 0),
+    videos,
+    units: ids.length ? 102 : 101,
+  };
+}
