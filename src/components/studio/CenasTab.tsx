@@ -50,7 +50,8 @@ export default function CenasTab({ project, redes, ai, jobs, onJobs, onOpenPost,
   }, [project]);
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => { setSim(null); setConfirm(null); }, [redes]);
+  // mudou a rede: estimativa, confirmação e avisos da rede anterior não valem mais
+  useEffect(() => { setError(""); setAiNote(null); setSim(null); setConfirm(null); }, [redes]);
 
   const tpl = templates?.find((t) => t._id === tid) || null;
   const base = tpl?.settings || defaultSettings();

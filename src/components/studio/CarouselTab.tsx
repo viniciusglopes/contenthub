@@ -45,7 +45,7 @@ export default function CarouselTab({ project, redes, hasText, script, setScript
   const [hashText, setHashText] = useState("");
 
   // mudou a rede, mudam as chaves e o custo: a confirmação antiga não vale mais
-  useEffect(() => { setConfirm(null); setBusy((b) => (b === "roteiro" || b === "temas" ? "" : b)); }, [redes]);
+  useEffect(() => { setError(""); setConfirm(null); setBusy((b) => (b === "roteiro" || b === "temas" ? "" : b)); }, [redes]);
   const fail = (m: string) => { setError(m); setBusy(""); };
   const edit = (s: CarouselScript) => { setScript(s); setGen(null); };
   const take = (s: CarouselScript) => { edit(s); setHashText(s.hashtags.join(" ")); };

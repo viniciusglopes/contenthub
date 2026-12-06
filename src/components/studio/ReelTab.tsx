@@ -41,7 +41,7 @@ export default function ReelTab({ project, redes, ai, carousel, jobs, onJobs, on
   const target = useRef(0);
 
   // mudou a rede, mudam as chaves e o custo: a estimativa e a confirmação antigas não valem mais
-  useEffect(() => { setSim(null); setConfirm(null); setBusy((b) => (b === "roteiro" ? "" : b)); }, [redes]);
+  useEffect(() => { setError(""); setSim(null); setConfirm(null); setBusy((b) => (b === "roteiro" ? "" : b)); }, [redes]);
   const fail = (m: string) => { setError(m); setBusy(""); };
   const edit = (s: ReelScript | null) => { setScriptRaw(s); setSim(null); setStarted(false); };
   const take = (s: ReelScript) => { edit(s); setHashText(s.hashtags.join(" ")); setImages({}); };

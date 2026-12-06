@@ -50,6 +50,12 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só o clique abre
   }, [addText]);
+  /** Mexeu no campo: o aviso dele (ou o aviso geral do formulário) some; o de outro campo continua. */
+  const change = (patch: Partial<Form>, field: string) => {
+    setForm((f) => f && { ...f, ...patch });
+    setError((e) => (e && e.field !== field && inField(e.field) ? e : null));
+  };
+  const inField = (f = "") => ["apiKey", "purposes", "areas", "limitBrl", ...(spec?.extra || []).map((x) => x.key)].includes(f);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!form) return;
@@ -179,7 +185,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                 </select>
               </Field>
               <Field label="Chave da API" error={error?.field === "apiKey" ? error.msg : ""} hint={form.isNew ? "" : "em branco = manter a atual"}>
-                <input className={fieldCls(error?.field === "apiKey")} type="password" autoComplete="off" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} placeholder={form.isNew ? "Cole a chave aqui" : "•••••••• (guardada)"} data-testid="campo-chave" />
+                <input className={fieldCls(error?.field === "apiKey")} type="password" autoComplete="off" value={form.apiKey} onChange={(e) => change({ apiKey: e.target.value }, "apiKey")} placeholder={form.isNew ? "Cole a chave aqui" : "•••••••• (guardada)"} data-testid="campo-chave" />
               </Field>
             </div>
             <div>
@@ -188,10 +194,10 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                 {(Object.keys(spec.purposes) as Purpose[]).map((p) => (
                   <div key={p} className="flex items-center gap-2 flex-wrap">
                     <label className="flex items-center gap-2 text-sm text-gray-200 w-24 shrink-0">
-                      <input type="checkbox" checked={form.purposes.includes(p)} onChange={(e) => setForm({ ...form, purposes: e.target.checked ? [...form.purposes, p] : form.purposes.filter((x) => x !== p) })} />
+                      <input type="checkbox" checked={form.purposes.includes(p)} onChange={(e) => change({ purposes: e.target.checked ? [...form.purposes, p] : form.purposes.filter((x) => x !== p) }, "purposes")} />
                       {PURPOSES[p].label}
                     </label>
-                    <select className="flex-1 min-w-[200px] bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200 disabled:opacity-40" disabled={!form.purposes.includes(p)} value={form.models[p] || spec.purposes[p]![0].id} onChange={(e) => setForm({ ...form, models: { ...form.models, [p]: e.target.value } })} aria-label={`Modelo de ${PURPOSES[p].label}`}>
+                    <select className="flex-1 min-w-[200px] bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200 disabled:opacity-40" disabled={!form.purposes.includes(p)} value={form.models[p] || spec.purposes[p]![0].id} onChange={(e) => change({ models: { ...form.models, [p]: e.target.value } }, "purposes")} aria-label={`Modelo de ${PURPOSES[p].label}`}>
                       {spec.purposes[p]!.map((m) => <option key={m.id} value={m.id}>{m.label} · {priceText(p, m)}</option>)}
                     </select>
                   </div>
@@ -201,19 +207,19 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
             </div>
             {(spec.extra || []).map((f) => (
               <Field key={f.key} label={f.label} hint={f.hint} error={error?.field === f.key ? error.msg : ""}>
-                <input className={fieldCls(error?.field === f.key)} value={form.extra[f.key] || ""} onChange={(e) => setForm({ ...form, extra: { ...form.extra, [f.key]: e.target.value } })} />
+                <input className={fieldCls(error?.field === f.key)} value={form.extra[f.key] || ""} onChange={(e) => change({ extra: { ...form.extra, [f.key]: e.target.value } }, f.key)} />
               </Field>
             ))}
             <fieldset data-testid="quem-pode-usar">
               <legend className="text-xs text-gray-400 mb-1.5">Quem pode usar {error?.field === "areas" && <span className="text-red-400">· {error.msg}</span>}</legend>
               <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-gray-200">
-                <label className="flex items-center gap-2"><input type="radio" name="areas" checked={form.all} onChange={() => setForm({ ...form, all: true })} data-testid="areas-todas" />Todas as áreas</label>
-                <label className="flex items-center gap-2"><input type="radio" name="areas" checked={!form.all} onChange={() => setForm({ ...form, all: false })} data-testid="areas-so-estas" />Só estas</label>
+                <label className="flex items-center gap-2"><input type="radio" name="areas" checked={form.all} onChange={() => change({ all: true }, "areas")} data-testid="areas-todas" />Todas as áreas</label>
+                <label className="flex items-center gap-2"><input type="radio" name="areas" checked={!form.all} onChange={() => change({ all: false }, "areas")} data-testid="areas-so-estas" />Só estas</label>
               </div>
               {!form.all && (
                 <>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 mt-2 text-sm text-gray-200">
-                    {AREA_KEYS.map((a) => <label key={a} className="flex items-center gap-2"><input type="checkbox" checked={form.areas.includes(a)} onChange={(e) => setForm({ ...form, areas: e.target.checked ? [...form.areas, a] : form.areas.filter((x) => x !== a) })} data-testid={`area-${a}`} />{AREAS[a]}</label>)}
+                    {AREA_KEYS.map((a) => <label key={a} className="flex items-center gap-2"><input type="checkbox" checked={form.areas.includes(a)} onChange={(e) => change({ areas: e.target.checked ? [...form.areas, a] : form.areas.filter((x) => x !== a) }, "areas")} data-testid={`area-${a}`} />{AREAS[a]}</label>)}
                   </div>
                   <p className="text-[11px] text-gray-500 mt-1.5">Vale a rede para onde o conteúdo vai. Post para duas redes só usa chave liberada para as duas.</p>
                 </>
@@ -221,12 +227,12 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
             </fieldset>
             <div className="grid gap-3 md:grid-cols-2 items-start">
               <Field label="Limite por mês (R$)" hint="vazio = sem limite" error={error?.field === "limitBrl" ? error.msg : ""}>
-                <input className={fieldCls(error?.field === "limitBrl")} inputMode="decimal" value={form.limitBrl} onChange={(e) => setForm({ ...form, limitBrl: e.target.value })} placeholder="Ex.: 50" data-testid="limite-chave" />
+                <input className={fieldCls(error?.field === "limitBrl")} inputMode="decimal" value={form.limitBrl} onChange={(e) => change({ limitBrl: e.target.value }, "limitBrl")} placeholder="Ex.: 50" data-testid="limite-chave" />
               </Field>
-              {spec.freeQuota && <label className="flex items-start gap-2 text-sm text-gray-200 md:pt-5"><input type="checkbox" className="mt-1" checked={form.freePlan} onChange={(e) => setForm({ ...form, freePlan: e.target.checked })} data-testid="plano-gratis" /><span>Esta chave é do plano grátis<span className="block text-xs text-gray-500">Marque só se você confirmou no site do provedor. Na dúvida, deixe sem marcar.</span></span></label>}
+              {spec.freeQuota && <label className="flex items-start gap-2 text-sm text-gray-200 md:pt-5"><input type="checkbox" className="mt-1" checked={form.freePlan} onChange={(e) => change({ freePlan: e.target.checked }, "freePlan")} data-testid="plano-gratis" /><span>Esta chave é do plano grátis<span className="block text-xs text-gray-500">Marque só se você confirmou no site do provedor. Na dúvida, deixe sem marcar.</span></span></label>}
             </div>
-            <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Chave ligada</label>
-            {error && !["apiKey", "purposes", "areas", "limitBrl", ...(spec.extra || []).map((f) => f.key)].includes(error.field || "") && <Notice tone="bad">{error.msg}</Notice>}
+            <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={form.active} onChange={(e) => change({ active: e.target.checked }, "active")} /> Chave ligada</label>
+            {error && !inField(error.field) && <Notice tone="bad">{error.msg}</Notice>}
             <div className="flex items-center gap-3">
               <button type="submit" className={primaryBtn} disabled={busy === "save"} data-testid="salvar-chave">{busy === "save" ? "Salvando…" : "Salvar"}</button>
               <button type="button" className={linkBtn} onClick={() => setForm(null)}>Cancelar</button>
