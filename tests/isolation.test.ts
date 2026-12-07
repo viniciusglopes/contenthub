@@ -536,6 +536,7 @@ const CASES: Record<string, Case> = {
     attack: (t) => [{ method: "DELETE", path: "/api/estudio/padroes/x", params: { id: String(t.template._id) } }],
     own: (t) => ({ method: "DELETE", path: "/api/estudio/padroes/x", params: { id: String(t.template._id) } }),
   },
+  "GET /api/estudio/consumo": { access: "org", attack: (t) => [{ path: `/api/estudio/consumo?organization=${t.org._id}`, expect: 200 }], own: () => ({ path: "/api/estudio/consumo" }) },
   "GET /api/estudio/uso": { access: "org", attack: (t) => [{ path: `/api/estudio/uso?organization=${t.org._id}`, expect: 200 }], own: () => ({ path: "/api/estudio/uso" }) },
   "POST /api/estudio/worker": { access: "cron", why: "fila do Estúdio: só com o token de rotina; cada trabalho é processado dentro da organização dele" },
   "GET /api/admin/estudio": { access: "admin", why: "chaves da casa, teto padrão e teto de cada cliente" },

@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import { fieldCls, primaryBtn } from "@/components/brand";
 import { send } from "@/components/http";
 import type { LimitT } from "@/lib/studio/areas";
+import type { KeyUse, QuotaT } from "@/lib/studio/consumo-spec";
 import { AreaLimits } from "./Limits";
 import KeysManager, { type KeyT, type KeysApi } from "./KeysManager";
 import { Card, Field, Notice, fmtUsd } from "@/components/studio/shared";
 
-export interface OrgState { keys: KeyT[]; chains: Record<string, string[]>; house: Record<string, string[]>; useHouse: boolean; canManage: boolean; houseAreas: Record<string, string[]>; areaLimits: Record<string, number>; areaSpent: Record<string, number>; freeFirst: boolean; limits: LimitT[] }
+export interface OrgState { keys: KeyT[]; chains: Record<string, string[]>; house: Record<string, string[]>; useHouse: boolean; canManage: boolean; houseAreas: Record<string, string[]>; areaLimits: Record<string, number>; areaSpent: Record<string, number>; freeFirst: boolean; limits: LimitT[]; quotas: QuotaT[] }
 interface AdminState {
   settings: { capUsd: number; confirmAboveUsd: number };
   chains: Record<string, string[]>;
@@ -18,7 +19,7 @@ interface AdminState {
 
 // Chaves de IA do cliente e, para o administrador da plataforma (fora do "entrar como"), as
 // chaves da casa, o teto padrão e o teto de cada cliente.
-export default function KeysTab({ isAdmin, st, error, load, addText }: { isAdmin: boolean; st: OrgState | null; error: string; load: () => Promise<void>; addText: number }) {
+export default function KeysTab({ isAdmin, st, error, load, addText, houseUse }: { houseUse: Record<string, KeyUse> | null; isAdmin: boolean; st: OrgState | null; error: string; load: () => Promise<void>; addText: number }) {
   const api: KeysApi = {
     save: async (body) => { const r = await send("PUT", "/api/estudio/chaves", body); if (r.ok) await load(); return r; },
     remove: async (service) => { const r = await send("DELETE", `/api/estudio/chaves?service=${service}`); await load(); return r; },
@@ -33,12 +34,12 @@ export default function KeysTab({ isAdmin, st, error, load, addText }: { isAdmin
     <div className="space-y-6">
       <KeysManager keys={st.keys} chains={st.chains} canManage={st.canManage} api={api} house={st.house} houseAreas={st.houseAreas} freeFirst={st.freeFirst} addText={addText} />
       <AreaLimits limits={st.areaLimits} spent={st.areaSpent} canManage={st.canManage} save={api.save} />
-      {isAdmin && <AdminStudio />}
+      {isAdmin && <AdminStudio houseUse={houseUse} />}
     </div>
   );
 }
 
-function AdminStudio() {
+function AdminStudio({ houseUse }: { houseUse: Record<string, KeyUse> | null }) {
   const [st, setSt] = useState<AdminState | null>(null);
   const [cfg, setCfg] = useState({ capUsd: "", confirmAboveUsd: "" });
   const [caps, setCaps] = useState<Record<string, { capUsd: string; useHouse: boolean; aiVisuals: boolean; houseVoice: boolean; voiceCharsCap: string }>>({});
@@ -87,7 +88,7 @@ function AdminStudio() {
         <h3 className="text-base font-bold text-gray-100">Plataforma</h3>
         <p className="text-xs text-gray-500">Só o administrador vê esta parte.</p>
       </div>
-      <KeysManager keys={st.keys} chains={st.chains} canManage api={api} houseScope />
+      <KeysManager keys={st.keys.map((k) => ({ ...k, use: houseUse?.[k.service] || k.use }))} chains={st.chains} canManage api={api} houseScope />
       <Card title="Tetos de gasto com IA" hint="O teto é mensal, em dólar. Ao atingir, novas gerações com IA ficam bloqueadas até o mês virar.">
         <form onSubmit={saveAll} className="space-y-3">
           <div className="grid gap-3 grid-cols-2 md:max-w-md">

@@ -1,7 +1,7 @@
 import { decrypt, encrypt } from "@/lib/crypto";
 import { FriendlyError, notFound } from "@/lib/errors";
 import { type Area, isArea, parseBrl } from "./areas";
-import { PURPOSE_KEYS, type Purpose, SERVICES, isPurpose, isService } from "./catalog";
+import { PURPOSE_KEYS, type Purpose, SERVICES, canBeFree, isPurpose, isService, modelSpec } from "./catalog";
 import { testKey } from "./providers";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -21,7 +21,7 @@ export function publicKey(doc: any) {
     purposes: (d.purposes || []).filter((p: string) => isPurpose(p) && spec.purposes[p]),
     models: Object.fromEntries(Object.entries(mapOf(d.models)).filter(([p]) => isPurpose(p))),
     extra: Object.fromEntries((spec.extra || []).map((f) => [f.key, String(creds[f.key] || "")])),
-    areas: (d.areas || []) as string[], limitBrl: typeof d.limitBrl === "number" ? d.limitBrl : null, freePlan: Boolean(spec.freeQuota && d.freePlan === true),
+    areas: (d.areas || []) as string[], limitBrl: typeof d.limitBrl === "number" ? d.limitBrl : null, freePlan: canBeFree(d.service) && d.freePlan === true,
     lastTest: d.lastTest?.at ? { at: d.lastTest.at, ok: Boolean(d.lastTest.ok), message: d.lastTest.message || "" } : null,
     updatedAt: d.updatedAt || null,
   };
@@ -65,6 +65,8 @@ export async function saveKey(Model: any, scope: Record<string, unknown>, body: 
     if (apiKey.length < 8 || apiKey.length > 400 || /\s/.test(apiKey)) throw new FriendlyError("A chave parece incompleta. Copie de novo, inteira e sem espaços.", 400, "apiKey");
     doc.credentials.set("apiKey", encrypt(apiKey));
     doc.lastTest = { at: null, ok: false, message: "" };
+    doc.reading = null; // a cota lida era da chave anterior
+    doc.readTried = null;
   } else if (!doc.credentials.get("apiKey")) throw new FriendlyError("Cole a chave do provedor.", 400, "apiKey");
   if (body.purposes !== undefined) {
     const list = (Array.isArray(body.purposes) ? body.purposes : []).filter((p: unknown) => isPurpose(p) && spec.purposes[p as Purpose]);
@@ -93,7 +95,8 @@ export async function saveKey(Model: any, scope: Record<string, unknown>, body: 
     doc.areas = [...new Set(body.areas)];
   }
   if (body.limitBrl !== undefined) doc.limitBrl = cleanLimit(body.limitBrl, "limitBrl");
-  if (body.freePlan !== undefined) doc.freePlan = Boolean(spec.freeQuota && body.freePlan === true);
+  if (body.freePlan !== undefined) doc.freePlan = canBeFree(service) && body.freePlan === true;
+  if (doc.freePlan && !spec.freeQuota && doc.purposes.includes("texto") && !modelSpec(service, "texto", doc.models.get("texto"))?.free) throw new FriendlyError("O modelo de texto escolhido é pago. Escolha um modelo grátis ou desmarque o plano grátis.", 400, "freePlan");
   if (body.active !== undefined) doc.active = Boolean(body.active);
   await doc.save();
   return doc;

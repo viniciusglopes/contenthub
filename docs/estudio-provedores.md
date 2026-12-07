@@ -233,3 +233,20 @@ Todas lidas em 12/10/2026.
 - F38: https://elevenlabs.io/docs/api-reference/music/compose
 - F39: https://ai.google.dev/gemini-api/docs/music-generation
 - PTAX: https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/ (recurso CotacaoDolarPeriodo, de 05/10 a 12/10/2026; última cotação 09/10/2026, venda 4,9892)
+
+## Adendo de 06/12/2026 (ES-0185): texto grátis, NVIDIA, Groq e OpenRouter
+
+Lido nas páginas oficiais em 06/12/2026. Nenhuma chamada com chave real: o formato foi conferido na documentação e testado em simulador (`tests/ia-gratis.test.ts`).
+
+| Provedor | Endpoint (fixo no código) | Modelos no catálogo | Grátis | Cota que dá para ler |
+|---|---|---|---|---|
+| Groq | `api.groq.com/openai/v1/chat/completions` | `openai/gpt-oss-120b` (0,33 / 0,71), `openai/gpt-oss-20b` (0,17 / 0,36) | 30 pedidos/min, 1.000/dia, 8.000 tokens/min, 200.000 tokens/dia por modelo | Cabeçalhos `x-ratelimit-*`: requests = dia, tokens = minuto |
+| OpenRouter | `openrouter.ai/api/v1/chat/completions` | `google/gemma-4-31b-it:free`, `google/gemma-4-26b-a4b-it:free`, `google/gemma-4-31b-it` pago (0,20 / 0,40) | 50 pedidos/dia (1.000 com 10 créditos comprados), 20/min | `GET /api/v1/key` (gratuita), dia UTC |
+| NVIDIA | `integrate.api.nvidia.com/v1/chat/completions` | `nvidia/nemotron-3-ultra-550b-a55b`, `mistralai/mistral-large-4-1t-a52b` | Acesso de teste, limite não documentado | Nenhuma documentada |
+| Google | já existia | `gemini-3.5-flash-lite` e `gemini-3.8-flash` são "Free of charge" no texto | Por projeto, vira à meia-noite do Pacífico | Nenhuma por API; painel `aistudio.google.com/rate-limit` |
+
+Termos, frase exata:
+
+- NVIDIA, API Trial Terms, 1.4: "Unless you purchase a Subscription from NVIDIA or a Service Provider (as applicable), you may only use the API Service for internal testing and evaluation purposes, not in production." (https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)
+- Groq, Services Agreement, 4.2: "Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer." (https://console.groq.com/docs/legal/services-agreement)
+- OpenRouter, FAQ: modelos grátis "are usually not suitable for production use" (https://openrouter.ai/docs/faq). Termos, 6.1: "Some Models may store or train on your Inputs for improving their own large language models" (https://openrouter.ai/terms). Os modelos grátis da NVIDIA no OpenRouter ficaram fora por causa dos termos de teste dela.

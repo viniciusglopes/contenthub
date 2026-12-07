@@ -5,10 +5,12 @@ import ApiCredential from "@/models/ApiCredential";
 import Organization from "@/models/Organization";
 import { HouseCredential } from "@/models/Platform";
 import { type Area, allows, areasText } from "./areas";
-import { type ModelSpec, PURPOSES, type Purpose, SERVICES, type Units, costUsd, defaultModel, modelSpec } from "./catalog";
+import { type ModelSpec, PURPOSES, type Purpose, SERVICES, type Units, costUsd, defaultModel, isFreeUse, modelSpec } from "./catalog";
+import { saveReading } from "./consumo";
+import type { Reading } from "./consumo-spec";
 import { assertUnderCap, recordUsage, settings, voiceQuota } from "./cost";
 import { release, reserve } from "./limits";
-import { ProviderError } from "./providers";
+import { ProviderError, chatRoom } from "./providers";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Org = Types.ObjectId;
@@ -24,6 +26,8 @@ type Org = Types.ObjectId;
 export interface Cred { service: string; apiKey: string; model: string; house: boolean; extra: Record<string, string>; areas?: string[]; limitBrl?: number | null; free?: boolean }
 export interface Meter {
   units: number; unit: string; costUsd: number;
+  /** pedidos feitos ao provedor (0 = quem chama não conta: vale 1) e a cota que ele informou */
+  calls: number; limits?: Reading;
   add(units: number, unit: string, costUsd: number): void;
   /** antes de repetir a chamada na mesma IA: reserva mais uma vez a estimativa. false = não cabe no limite */
   more(): Promise<boolean>;
@@ -45,7 +49,8 @@ export function toCred(c: any, purpose: Purpose, house: boolean): Cred | null {
   const allowed = SERVICES[c.service].purposes[purpose]!.map((m) => m.id);
   const all: Record<string, string> = c.credentials instanceof Map ? Object.fromEntries(c.credentials) : c.credentials || {};
   const extra = Object.fromEntries((SERVICES[c.service].extra || []).map((f) => [f.key, String(all[f.key] || "")]));
-  return { service: c.service, apiKey: decrypt(String(raw)), model: allowed.includes(models[purpose]) ? models[purpose] : defaultModel(c.service, purpose), house, extra, areas: c.areas || [], limitBrl: typeof c.limitBrl === "number" ? c.limitBrl : null, free: Boolean(SERVICES[c.service].freeQuota && c.freePlan === true) };
+  const model = allowed.includes(models[purpose]) ? models[purpose] : defaultModel(c.service, purpose);
+  return { service: c.service, apiKey: decrypt(String(raw)), model, house, extra, areas: c.areas || [], limitBrl: typeof c.limitBrl === "number" ? c.limitBrl : null, free: isFreeUse(c.service, purpose, model, c.freePlan) };
 }
 
 /** `areas` = redes de destino. "qualquer" só para MOSTRAR o que existe ou buscar o que já foi pago, nunca para gerar. */
@@ -76,13 +81,29 @@ export async function noKeyError(org: Org, purpose: Purpose, areas: readonly Are
 }
 /** Voz na nuvem (Azure, Google) com a cota grátis do mês esgotada: nem chama. */
 export const quotaOut = async (org: Org, c: Cred) => Boolean(SERVICES[c.service].freeQuota) && (await voiceQuota(org, c.service, c.house, c.extra.monthlyChars)).level === "esgotada";
+/** Custo estimado de uma chamada com esta chave: zero quando ela é do plano grátis. */
+export const callCost = (c: Cred, purpose: Purpose, u: Units) => (c.free ? 0 : costUsd(modelSpec(c.service, purpose, c.model), u));
+/** Texto que este modelo não consegue atender: nem manda, passa para a próxima chave liberada. */
+export function cantDo(c: Cred, purpose: Purpose, u: Units): string {
+  const spec = purpose === "texto" ? modelSpec(c.service, purpose, c.model) : null;
+  if (!spec?.maxOut) return "";
+  if (u.pics && spec.noImages) return "este modelo não lê imagens";
+  if (chatRoom(c.service, c.model, Boolean(c.free), u.inTokens || 0, u.outTokens || 0)) return "";
+  return c.free && spec.freeTpm ? `pedido grande demais para o plano grátis (${spec.freeTpm.toLocaleString("pt-BR")} tokens por minuto)` : "pedido grande demais para este modelo";
+}
+/** A chave que sobrou é paga e passa do valor que pede confirmação: quem chama pergunta antes. */
+export class NeedsConfirm extends Error {
+  usd: number; why: string;
+  constructor(usd: number, why: string) { super("precisa confirmar o custo"); this.name = "NeedsConfirm"; this.usd = usd; this.why = why; }
+}
 export const keyRef = (c: Cred) => ({ service: c.service, house: c.house, limitBrl: c.limitBrl ?? null });
 
 export interface Attempt { service: string; model: string; house: boolean; ok: boolean; ms: number; error?: string }
-/** areas = redes de destino (sem dizer = "sem rede definida"); units = o que UMA chamada deve consumir, para reservar antes. */
-export interface ChainCtx { org: Org; purpose: Purpose; areas?: readonly Area[]; units: (spec: ModelSpec | null) => Units; what: string; job?: unknown; project?: unknown; by?: string; timeoutMs?: number }
+/** totalMs = tempo somado das tentativas (cada uma deixa margem para a próxima); confirmed=false = chave paga acima do valor de confirmação não roda sem perguntar.
+ *  areas = redes de destino (sem dizer = "sem rede definida"); units = o que UMA chamada deve consumir, para reservar antes. */
+export interface ChainCtx { org: Org; purpose: Purpose; areas?: readonly Area[]; units: (spec: ModelSpec | null) => Units; what: string; job?: unknown; project?: unknown; by?: string; timeoutMs?: number; totalMs?: number; confirmed?: boolean }
 
-const KIND_MSG: Record<string, string> = { chave: "chave recusada", saldo: "sem saldo ou cota", limite: "limite de uso atingido", tempo: "não respondeu a tempo", rede: "sem conexão", recusado: "pedido recusado pelo provedor", invalido: "resposta inválida", provedor: "erro do provedor" };
+const KIND_MSG: Record<string, string> = { chave: "chave recusada", saldo: "sem saldo ou cota", limite: "limite de uso atingido", tempo: "não respondeu a tempo", rede: "sem conexão", recusado: "pedido recusado pelo provedor", invalido: "resposta inválida", provedor: "erro do provedor", minuto: "limite de pedidos por minuto atingido, tente de novo em 1 minuto", dia: "limite do dia atingido", modelo: "modelo retirado pelo provedor, escolha outro em Editar", grande: "pedido grande demais para o plano", cortado: "resposta cortada no meio", vazio: "resposta vazia", privacidade: "modelos grátis bloqueados na privacidade da conta do provedor" };
 export const attemptText = (a: Attempt) => `${SERVICES[a.service]?.label || a.service}: ${a.error || "falhou"}`;
 
 /**
@@ -95,11 +116,24 @@ export async function runChain<T>(ctx: ChainCtx, call: (cred: Cred, signal: Abor
   const creds = await resolveChain(ctx.org, ctx.purpose, areas);
   const label = PURPOSES[ctx.purpose].label.toLowerCase();
   if (!creds.length) throw await noKeyError(ctx.org, ctx.purpose, areas);
-  const timeoutMs = ctx.timeoutMs ?? 60_000;
+  const deadline = ctx.totalMs ? Date.now() + ctx.totalMs : Infinity;
+  const askAbove = ctx.confirmed === false ? (await settings()).confirmAboveUsd : Infinity;
+  let mustConfirm = 0;
   let called = false;
   const attempts: Attempt[] = [];
-  for (const cred of creds) {
-    await assertUnderCap(ctx.org);
+  for (const [i, cred] of creds.entries()) {
+    const skip = (error: string) => attempts.push({ service: cred.service, model: cred.model, house: cred.house, ok: false, ms: 0, error });
+    // teto do mês: não segura a chave grátis, e a paga só passa a vez se ainda houver uma grátis depois
+    if (!cred.free) {
+      try { await assertUnderCap(ctx.org); } catch (e) {
+        if (!(e instanceof FriendlyError) || (!called && !creds.slice(i + 1).some((c) => c.free))) throw e;
+        skip("teto do mês atingido");
+        continue;
+      }
+    }
+    const left = deadline - Date.now();
+    const timeoutMs = Math.floor(Math.min(ctx.timeoutMs ?? 60_000, i === creds.length - 1 ? left : left / 2));
+    if (timeoutMs < Math.min(10_000, (ctx.totalMs || 0) / 10)) { skip("não deu tempo de tentar"); continue; }
     // voz na nuvem (Azure, Google) com a cota grátis do mês esgotada: nem chama, passa para o próximo
     if (await quotaOut(ctx.org, cred)) {
       attempts.push({ service: cred.service, model: cred.model, house: cred.house, ok: false, ms: 0, error: "cota grátis do mês esgotada" });
@@ -107,7 +141,11 @@ export async function runChain<T>(ctx: ChainCtx, call: (cred: Cred, signal: Abor
     }
     // confere e reserva o custo estimado ANTES de chamar (teto, limite da IA e limite das áreas)
     const spec = modelSpec(cred.service, ctx.purpose, cred.model);
-    const need = { org: ctx.org, key: keyRef(cred), areas, usd: costUsd(spec, ctx.units(spec)), job: ctx.job };
+    const units = ctx.units(spec);
+    const cant = cantDo(cred, ctx.purpose, units);
+    if (cant) { skip(cant); continue; }
+    const need = { org: ctx.org, key: keyRef(cred), areas, usd: callCost(cred, ctx.purpose, units), job: ctx.job };
+    if (need.usd > askAbove) { mustConfirm ||= need.usd; skip("paga, espera a sua confirmação"); continue; }
     const held = await reserve(need, timeoutMs);
     if (held.problem) {
       attempts.push({ service: cred.service, model: cred.model, house: cred.house, ok: false, ms: 0, error: held.problem });
@@ -119,14 +157,14 @@ export async function runChain<T>(ctx: ChainCtx, call: (cred: Cred, signal: Abor
     const ctl = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const base = { purpose: ctx.purpose, service: cred.service, model: cred.model, what: ctx.what, house: cred.house, areas, job: ctx.job, project: ctx.project, by: ctx.by };
-    const meter: Meter = { units: 0, unit: "", costUsd: 0, add(u, unit, c) { this.units += u; this.unit = unit; this.costUsd += c; }, async more() { const r = await reserve(need, timeoutMs); if (r.id) ids.push(r.id); return !r.problem; } };
+    const meter: Meter = { units: 0, unit: "", costUsd: 0, calls: 0, add(u, unit, c) { this.units += u; this.unit = unit; this.costUsd += c; }, async more() { const r = await reserve(need, timeoutMs); if (r.id) ids.push(r.id); return !r.problem; } };
     try {
       const result = await Promise.race([
         call(cred, ctl.signal, meter),
         new Promise<never>((_, reject) => { timer = setTimeout(() => { ctl.abort(); reject(new ProviderError("tempo", "tempo esgotado")); }, timeoutMs); }),
       ]);
       const ms = Date.now() - started;
-      await recordUsage(ctx.org, { ...base, units: meter.units, unit: meter.unit, costUsd: meter.costUsd, ok: true, ms });
+      await recordUsage(ctx.org, { ...base, units: meter.units, unit: meter.unit, costUsd: meter.costUsd, calls: meter.calls || 1, ok: true, ms });
       attempts.push({ service: cred.service, model: cred.model, house: cred.house, ok: true, ms });
       return { result, cred, attempts };
     } catch (e) {
@@ -134,14 +172,16 @@ export async function runChain<T>(ctx: ChainCtx, call: (cred: Cred, signal: Abor
       // a mensagem pode carregar texto do provedor; a chave nunca entra aqui
       const error = e instanceof ProviderError ? KIND_MSG[e.kind] || e.kind : e instanceof Error && e.name === "ScriptInvalid" ? "roteiro fora das regras" : "erro inesperado";
       // tentativa falha também fica registrada, com o que chegou a consumir antes de falhar
-      await recordUsage(ctx.org, { ...base, units: meter.units, unit: meter.unit, costUsd: meter.costUsd, ok: false, error, ms });
+      await recordUsage(ctx.org, { ...base, units: meter.units, unit: meter.unit, costUsd: meter.costUsd, calls: meter.calls || 1, kind: e instanceof ProviderError ? e.kind : e instanceof Error && e.name === "ScriptInvalid" ? "formato" : "erro", ok: false, error, ms });
       attempts.push({ service: cred.service, model: cred.model, house: cred.house, ok: false, ms, error });
     } finally {
       clearTimeout(timer);
+      if (meter.limits) await saveReading(cred.house ? null : ctx.org, cred.service, meter.limits);
       await release(ids); // depois de gravar o uso: nunca fica um instante sem contar
     }
   }
   const why = attempts.map(attemptText).join("; ");
+  if (mustConfirm) throw new NeedsConfirm(mustConfirm, attempts.filter((a) => a.error !== "paga, espera a sua confirmação").map(attemptText).join("; "));
   if (!called) throw new FriendlyError(`Nenhuma IA de ${label} liberada para ${areasText(areas)} pode ser usada agora. ${why}. Veja os limites em Hub de IA › Chaves de IA.`, 402, "limite");
   throw new FriendlyError(`Nenhum provedor de ${label} respondeu. ${why}. Só foram tentadas as chaves liberadas para ${areasText(areas)}: confira em Hub de IA › Chaves de IA.`, 502, "provedor");
 }

@@ -3,7 +3,7 @@ id: chaves-e-integracoes
 titulo: Chaves de IA, integrações e teto de gasto
 resumo: Onde cadastrar as chaves de IA, quem pode usar cada uma, os limites do mês e onde ver o gasto.
 ordem: 9
-tags: hub de ia, limite, reais, quem pode usar, grátis, ia, chave, anthropic, openai, google, custo, teto, integrações
+tags: hub de ia, consumo, pedidos, tokens, cota, nvidia, groq, openrouter, limite, reais, quem pode usar, grátis, ia, chave, anthropic, openai, google, custo, teto, integrações
 ---
 # Chaves de IA e teto de gasto
 
@@ -46,7 +46,13 @@ Se tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta pr
 
 ## Grátis primeiro
 
-Em **Ordem das IAs**, **Grátis primeiro** tenta antes as chaves que você marcou como **plano grátis** (só Azure Speech e Google Text-to-Speech têm essa opção). Chave sem marcar conta como paga. Em **Manual** vale só a ordem das setas. A voz escolhida num padrão de vídeo não muda.
+Dá para marcar **plano grátis** na voz (Azure Speech e Google Text-to-Speech) e no texto (Google, Groq, OpenRouter e NVIDIA). No texto, o custo fica **R$ 0**, não conta nos limites e não pede confirmação; o uso continua aparecendo.
+
+> Se o projeto tiver **cobrança ativada** no site do provedor, ele cobra mesmo assim, e o ContentHub não vê. Na chave do Google, só o texto é grátis: imagem, voz e vídeo continuam pagos.
+
+Passo a passo de cada um: [Google Gemini](artigo:chave-google-gemini), [Groq](artigo:chave-groq), [OpenRouter](artigo:chave-openrouter) e [NVIDIA, só para teste](artigo:chave-nvidia).
+
+Em **Ordem das IAs**, **Grátis primeiro** tenta antes as chaves que você marcou como **plano grátis**. Chave sem marcar conta como paga. Em **Manual** vale só a ordem das setas. A voz escolhida num padrão de vídeo não muda.
 
 ## Teto do mês
 
@@ -54,9 +60,18 @@ Em **Ordem das IAs**, **Grátis primeiro** tenta antes as chaves que você marco
 - Antes de uma geração paga aparece o custo estimado; acima de um valor pequeno, você confirma.
 - Bateu o teto, as gerações com IA param até o mês virar.
 
+## Consumo de cada API
+
+Em cada chave da lista aparecem os pedidos e o consumo de **hoje** e do **mês**, as falhas e o custo em reais.
+
+- A **barra** só aparece quando existe um limite conhecido: lido no Groq, OpenRouter ou ElevenLabs (com a hora da leitura), ou a cota de voz cadastrada na chave. Em 80% e 100% o Hub e o menu avisam.
+- Google (texto) e NVIDIA não informam a cota: aparece só o que o ContentHub contou, com link para o painel oficial.
+- Uso da mesma chave **fora do ContentHub** não entra na nossa contagem.
+- "Hoje" segue a virada da cota do provedor quando ela é conhecida; a tela mostra quando começou.
+
 ## Onde ver o gasto
 
-**Hub de IA**, aba **Uso e custos**: cada chamada com serviço, modelo, custo em dólar e em real (cotação do dia).
+**Hub de IA**, aba **Uso e custos**: consumo por API, por rede e por dia, e cada chamada com serviço, modelo e custo (cotação do dia).
 
 > O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.
 

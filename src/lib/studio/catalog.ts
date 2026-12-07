@@ -4,6 +4,8 @@
 // ESTIMADO por esta tabela; o valor de verdade é o do extrato de cada provedor.
 
 export const PRICES_CHECKED = "12/10/2026";
+/** Google (texto), NVIDIA, Groq e OpenRouter: preços, modelos grátis, limites e termos */
+export const TERMS_CHECKED = "06/12/2026";
 
 export const PURPOSES = {
   texto: { label: "Texto", hint: "roteiros do Estúdio e etapas do YouTube" },
@@ -20,6 +22,13 @@ export interface ModelSpec {
   label: string;
   /** dólar por 1 milhão de tokens (texto), por 1.000 caracteres (voz), por imagem, por segundo (vídeo) */
   price: { in?: number; out?: number; kchars?: number; image?: number; second?: number };
+  /** texto: o provedor oferece este modelo de graça (só vale com "plano grátis" marcado na chave) */
+  free?: boolean;
+  /** texto: plano grátis com teto de tokens por minuto; pedido + resposta precisam caber */
+  freeTpm?: number;
+  /** texto: máximo de tokens de saída; noImages = não lê imagem */
+  maxOut?: number;
+  noImages?: boolean;
   /** vídeo: durações aceitas por geração, em segundos */
   seconds?: number[];
   note?: string;
@@ -35,6 +44,14 @@ export interface ServiceSpec {
   freeTest: boolean;
   /** o sistema conta a cota grátis do mês e para nela: só estes podem ser marcados como "plano grátis" */
   freeQuota?: boolean;
+  /** painel oficial de uso */
+  panel?: string;
+  /** quando a cota diária vira, se documentado (senão, dia de Brasília) */
+  day?: { tz: string; text: string };
+  /** avisos do cadastro: termos oficiais lidos em TERMS_CHECKED */
+  terms?: { tone: "warn" | "info"; text: string; url: string };
+  /** artigo da ajuda com o passo a passo */
+  guide?: string;
   purposes: Partial<Record<Purpose, ModelSpec[]>>;
 }
 
@@ -53,11 +70,13 @@ export const SERVICES: Record<string, ServiceSpec> = {
     },
   },
   google: {
-    label: "Google (Gemini e Veo)", site: "aistudio.google.com", pay: "pré-pago (mínimo US$ 5) ou pós-pago", freeTest: true,
+    label: "Google (Gemini e Veo)", site: "aistudio.google.com", pay: "pré-pago (mínimo US$ 5) ou pós-pago; alguns modelos de texto têm plano grátis", freeTest: true,
+    panel: "https://aistudio.google.com/rate-limit", day: { tz: "America/Los_Angeles", text: "a cota do Google vira à meia-noite do Pacífico" }, guide: "chave-google-gemini",
+    terms: { tone: "info", text: "No plano grátis o Google usa os textos para melhorar os produtos dele e pessoas podem ler: não envie dado pessoal nem confidencial. Uso profissional é permitido no Brasil.", url: "https://ai.google.dev/gemini-api/terms" },
     purposes: {
       texto: [
-        { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (mais barato)", price: { in: 0.3, out: 2.5 } },
-        { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", price: { in: 0.75, out: 3.75 }, note: "preço dobra em 01/01/2027" },
+        { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (mais barato)", price: { in: 0.3, out: 2.5 }, free: true },
+        { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", price: { in: 0.75, out: 3.75 }, free: true, note: "preço dobra em 01/01/2027" },
       ],
       voz: [{ id: "gemini-3.8-flash-tts", label: "Gemini 3.8 Flash TTS", price: { kchars: 0.015 }, note: "cobrado por token de áudio; valor por caractere é estimativa nossa" }],
       imagem: [
@@ -83,6 +102,37 @@ export const SERVICES: Record<string, ServiceSpec> = {
         { id: "tts-1-hd", label: "TTS-1 HD", price: { kchars: 0.03 } },
       ],
       imagem: [{ id: "gpt-image-2", label: "GPT Image 2 (média, 1024x1536)", price: { image: 0.041 }, note: "exige organização verificada na OpenAI" }],
+    },
+  },
+  groq: {
+    label: "Groq", site: "console.groq.com", pay: "plano grátis com limites, ou pago por uso", freeTest: true, panel: "https://console.groq.com/settings/limits", guide: "chave-groq",
+    terms: { tone: "info", text: "O Groq não usa os textos para treinar modelos. Os termos são para empresas e desenvolvedores, então uso comercial é permitido. No plano grátis cabem 8 mil tokens por minuto: roteiro longo passa para a próxima chave.", url: "https://console.groq.com/docs/legal/services-agreement" },
+    purposes: {
+      texto: [
+        { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B", price: { in: 0.33, out: 0.71 }, free: true, freeTpm: 8000, maxOut: 65536, noImages: true },
+        { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B (mais barato)", price: { in: 0.17, out: 0.36 }, free: true, freeTpm: 8000, maxOut: 65536, noImages: true },
+      ],
+    },
+  },
+  openrouter: {
+    label: "OpenRouter", site: "openrouter.ai", pay: "modelos grátis com limite por dia; os outros usam créditos pré-pagos", freeTest: true, panel: "https://openrouter.ai/activity", day: { tz: "UTC", text: "a cota do OpenRouter vira às 21h de Brasília" }, guide: "chave-openrouter",
+    terms: { tone: "info", text: "Uso comercial é permitido, mas o próprio OpenRouter diz que modelo grátis costuma não servir para produção (50 pedidos por dia). Quem hospeda o modelo grátis pode guardar ou treinar com os textos: não envie dado pessoal.", url: "https://openrouter.ai/terms" },
+    purposes: {
+      texto: [
+        { id: "google/gemma-4-31b-it:free", label: "Gemma 4 31B", price: { in: 0, out: 0 }, free: true, maxOut: 32768 },
+        { id: "google/gemma-4-26b-a4b-it:free", label: "Gemma 4 26B (mais rápido)", price: { in: 0, out: 0 }, free: true, maxOut: 32768 },
+        { id: "google/gemma-4-31b-it", label: "Gemma 4 31B pago", price: { in: 0.2, out: 0.4 }, maxOut: 16384 },
+      ],
+    },
+  },
+  nvidia: {
+    label: "NVIDIA", site: "build.nvidia.com", pay: "acesso de teste, sem preço por token", freeTest: false, panel: "https://build.nvidia.com", guide: "chave-nvidia",
+    terms: { tone: "warn", text: "SÓ PARA TESTE: os termos da NVIDIA proíbem usar este acesso, e os textos gerados, em produção. Não publique o que sair daqui sem ter uma assinatura da NVIDIA. Ela também usa os textos para melhorar os modelos: não envie dado pessoal.", url: "https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf" },
+    purposes: {
+      texto: [
+        { id: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron 3 Ultra", price: { in: 0, out: 0 }, free: true, maxOut: 32768, noImages: true },
+        { id: "mistralai/mistral-large-4-1t-a52b", label: "Mistral Large 4", price: { in: 0, out: 0 }, free: true, maxOut: 32768 },
+      ],
     },
   },
   elevenlabs: {
@@ -134,7 +184,12 @@ export function modelSpec(service: string, purpose: Purpose, model?: string): Mo
   return list.find((m) => m.id === model) || list[0] || null;
 }
 
-export interface Units { inTokens?: number; outTokens?: number; chars?: number; images?: number; seconds?: number }
+/** pics = imagens anexadas ao pedido de texto (não entram no preço) */
+export interface Units { pics?: number; inTokens?: number; outTokens?: number; chars?: number; images?: number; seconds?: number }
+/** Dá para marcar "plano grátis" nesta chave? */
+export const canBeFree = (service: string) => Boolean(SERVICES[service]?.freeQuota || SERVICES[service]?.purposes.texto?.some((m) => m.free));
+/** Esta chave, nesta finalidade e modelo, é grátis? Só com a confirmação do dono E o provedor oferecendo. */
+export const isFreeUse = (service: string, purpose: Purpose, model: string | undefined, freePlan: unknown) => freePlan === true && Boolean(SERVICES[service]?.freeQuota || (purpose === "texto" && modelSpec(service, purpose, model)?.free));
 /** Custo estimado em dólar de uma chamada. */
 export function costUsd(spec: ModelSpec | null, u: Units): number {
   if (!spec) return 0;

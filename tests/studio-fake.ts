@@ -17,6 +17,8 @@ export interface Fake {
   delay: Record<string, number>;
   /** texto que o modelo de linguagem devolve (por serviço, ou "*"): string ou fila de strings */
   text: Record<string, string | string[]>;
+  /** resposta crua (por serviço): corpo, status e cabeçalhos no formato do provedor; fila = uma por chamada de texto */
+  raw: Record<string, { status?: number; body: any; headers?: Record<string, string> }[]>;
   /** quantas consultas o vídeo fica "em andamento" antes de ficar pronto */
   videoPolls: number;
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
@@ -45,21 +47,21 @@ const bytes = (b: Buffer) => new Response(new Uint8Array(b), { status: 200 });
 export function studioFake(): Fake {
   const polls = new Map<string, number>();
   const f: Fake = {
-    calls: [], fail: {}, delay: {}, text: {}, videoPolls: 0,
+    calls: [], fail: {}, delay: {}, text: {}, raw: {}, videoPolls: 0,
     count: (service, kind) => f.calls.filter((c) => c.service === service && (!kind || c.kind === kind)).length,
-    reset: () => { f.calls = []; f.fail = {}; f.delay = {}; f.text = {}; f.videoPolls = 0; polls.clear(); },
+    reset: () => { f.calls = []; f.fail = {}; f.delay = {}; f.text = {}; f.raw = {}; f.videoPolls = 0; polls.clear(); },
     fetch: async (url, init) => {
       const u = new URL(url);
       const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
       const headers = Object.fromEntries(Object.entries((init?.headers || {}) as Record<string, string>).map(([k, v]) => [k.toLowerCase(), v]));
       const host = u.hostname;
       if (host === "olinda.bcb.gov.br") return json({ value: [{ cotacaoVenda: 5, dataHoraCotacao: "2026-10-09 13:07:00.000" }] });
-      const service = host.includes("anthropic") ? "anthropic" : host.includes("googleapis") ? "google" : host.includes("openai") ? "openai" : host.includes("elevenlabs") ? "elevenlabs" : host.includes("runwayml") ? "runway" : host.includes("lumalabs") ? "luma" : host.includes("klingai") ? "kling" : host === "videos.fake.test" ? "cdn" : "?";
+      const service = host === "api.groq.com" ? "groq" : host === "openrouter.ai" ? "openrouter" : host === "integrate.api.nvidia.com" ? "nvidia" : host.includes("anthropic") ? "anthropic" : host.includes("googleapis") ? "google" : host.includes("openai") ? "openai" : host.includes("elevenlabs") ? "elevenlabs" : host.includes("runwayml") ? "runway" : host.includes("lumalabs") ? "luma" : host.includes("klingai") ? "kling" : host === "videos.fake.test" ? "cdn" : "?";
       const p = u.pathname;
       const kind =
         service === "cdn" ? "download"
-        : init?.method !== "POST" && /\/models$|\/organization$|subscription$|account\/costs$/.test(p) ? "test"
-        : /messages$|generateContent$|responses$/.test(p) ? "text"
+        : init?.method !== "POST" && /\/models$|\/v1\/key$|\/organization$|subscription$|account\/costs$/.test(p) ? "test"
+        : /messages$|generateContent$|responses$|chat\/completions$/.test(p) ? "text"
         : /text-to-speech|audio\/speech/.test(p) || body?.response_format?.type === "audio" ? "voice"
         : /images\/generations/.test(p) || body?.response_format?.type === "image" ? "image"
         : /predictLongRunning$|text_to_video$|generations$|text-to-video/.test(p) && init?.method === "POST" ? "video"
@@ -67,6 +69,8 @@ export function studioFake(): Fake {
       f.calls.push({ service, kind, url, body, headers });
       if (f.delay[service]) await new Promise((r) => setTimeout(r, f.delay[service]));
       if (init?.signal?.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
+      const r = kind === "text" || service === "openrouter" ? f.raw[`${service}:${kind}`]?.shift() : undefined;
+      if (r) return new Response(JSON.stringify(r.body), { status: r.status || 200, headers: { "content-type": "application/json", ...r.headers } });
       const status = f.fail[`${service}:${kind}`] ?? f.fail[service];
       if (status) return json({ error: { message: status === 402 ? "insufficient credit balance" : "simulated failure" } }, status);
       // a chave tem de chegar no cabeçalho certo e nunca no endereço
@@ -74,10 +78,11 @@ export function studioFake(): Fake {
       if (service !== "cdn" && !key) return json({ error: "sem chave" }, 401);
       if (/chave-invalida/.test(key)) return json({ error: "invalid api key" }, 401);
 
-      if (kind === "test") return json(service === "elevenlabs" ? { tier: "creator", character_count: 1200, character_limit: 100000 } : service === "runway" ? { creditBalance: 1500 } : service === "kling" ? { code: 0, data: {} } : { data: [{ id: "m1" }, { id: "m2" }], models: [{ name: "m1" }] });
+      if (kind === "test") return json(service === "openrouter" ? { data: { usage: 0, limit: null, limit_remaining: null, free_model_daily_requests: { used: 41, limit: 50, remaining: 9 } } } : service === "elevenlabs" ? { tier: "creator", character_count: 1200, character_limit: 100000 } : service === "runway" ? { creditBalance: 1500 } : service === "kling" ? { code: 0, data: {} } : { data: [{ id: "m1" }, { id: "m2" }], models: [{ name: "m1" }] });
       if (kind === "text") {
         const q = f.text[service] ?? f.text["*"] ?? "{}";
         const text = Array.isArray(q) ? (q.length > 1 ? q.shift()! : q[0]) : q;
+        if (["groq", "openrouter", "nvidia"].includes(service)) return new Response(JSON.stringify({ choices: [{ message: { role: "assistant", content: text }, finish_reason: "stop" }], usage: { prompt_tokens: 1000, completion_tokens: 500 } }), { headers: { "content-type": "application/json", ...(service === "groq" ? { "x-ratelimit-limit-requests": "1000", "x-ratelimit-remaining-requests": "150", "x-ratelimit-reset-requests": "2m59.56s", "x-ratelimit-limit-tokens": "8000", "x-ratelimit-remaining-tokens": "6500", "x-ratelimit-reset-tokens": "7.66s" } : {}) } });
         if (service === "anthropic") return json({ content: [{ type: "thinking", thinking: "..." }, { type: "text", text }], stop_reason: "end_turn", usage: { input_tokens: 1000, output_tokens: 500 } });
         if (service === "google") return json({ candidates: [{ content: { parts: [{ text }] } }], usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 500 } });
         return json({ output: [{ type: "reasoning" }, { type: "message", content: [{ type: "output_text", text }] }], usage: { input_tokens: 1000, output_tokens: 500 } });

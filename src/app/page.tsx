@@ -235,8 +235,9 @@ export default function Home() {
   // limite de IA em 80% ou 100%: o menu avisa em qualquer tela
   const [aiAlert, setAiAlert] = useState<"" | "alerta" | "atingido">("");
   useEffect(() => {
-    send<{ limits: { level: string }[] }>("GET", "/api/estudio/chaves").then((r) => {
-      if (r.ok) setAiAlert(r.data!.limits.some((l) => l.level === "atingido") ? "atingido" : r.data!.limits.some((l) => l.level === "alerta") ? "alerta" : "");
+    send<{ limits: { level: string }[]; quotas: { level: string }[] }>("GET", "/api/estudio/chaves").then((r) => {
+      const all = r.ok ? [...r.data!.limits, ...r.data!.quotas] : [];
+      if (r.ok) setAiAlert(all.some((l) => l.level === "atingido") ? "atingido" : all.some((l) => l.level === "alerta") ? "alerta" : "");
     });
   }, [view]);
   function openHub(tab: HubTab) {

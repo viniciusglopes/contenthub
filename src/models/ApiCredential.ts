@@ -16,6 +16,9 @@ const ApiCredentialSchema = new mongoose.Schema(
     areas: { type: [String], default: [] },
     limitBrl: { type: Number, default: null },
     freePlan: { type: Boolean, default: false },
+    // Última leitura de cota/saldo informada pelo provedor (sem segredo) e quando se tentou ler
+    reading: { type: mongoose.Schema.Types.Mixed, default: null },
+    readTried: { type: Date, default: null },
     lastTest: { at: { type: Date, default: null }, ok: { type: Boolean, default: false }, message: { type: String, default: "" } },
   },
   { timestamps: true }

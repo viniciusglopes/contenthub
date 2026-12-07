@@ -18,6 +18,10 @@ const AiUsageSchema = new Schema(
     fxDate: { type: String, default: "" },
     fxSource: { type: String, default: "" },
     ok: { type: Boolean, default: true },
+    /** pedidos feitos ao provedor nesta linha (a 2ª tentativa na mesma IA soma); linhas antigas = 1 */
+    calls: { type: Number, default: undefined },
+    /** tipo do erro (minuto, dia, modelo, tempo...) */
+    kind: { type: String, default: undefined },
     error: { type: String, default: "" },
     ms: { type: Number, default: 0 },
     /** chave da casa (da plataforma) usada porque o cliente não tem a própria */

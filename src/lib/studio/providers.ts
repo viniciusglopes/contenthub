@@ -1,3 +1,5 @@
+import { nowMs } from "@/lib/clock";
+import { type Reading, durationMs } from "./consumo-spec";
 import { type Purpose, clipSeconds, costUsd, modelSpec, tokensOf } from "./catalog";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,9 +18,12 @@ export function setStudioFetch(fn: FetchFn | null): void {
 }
 export const studioFetch: FetchFn = (url, init) => (override ? override(url, init) : fetch(url, init));
 
-export type ErrorKind = "chave" | "saldo" | "limite" | "tempo" | "rede" | "recusado" | "invalido" | "provedor";
+export type ErrorKind = "chave" | "saldo" | "limite" | "tempo" | "rede" | "recusado" | "invalido" | "provedor" | "minuto" | "dia" | "modelo" | "grande" | "cortado" | "vazio" | "privacidade";
 export class ProviderError extends Error {
   kind: ErrorKind;
+  /** cota informada na resposta e tokens gastos antes da falha, quando o provedor conta */
+  limits?: Reading;
+  used?: { inTokens: number; outTokens: number };
   constructor(kind: ErrorKind, message: string) {
     super(message);
     this.name = "ProviderError";
@@ -26,9 +31,28 @@ export class ProviderError extends Error {
   }
 }
 
-export interface Key { service: string; apiKey: string; model: string; extra?: Record<string, string> }
+export interface Key { service: string; apiKey: string; model: string; extra?: Record<string, string>; free?: boolean }
 
-async function http(url: string, init: RequestInit & { signal?: AbortSignal }, as: "json" | "bytes" = "json"): Promise<any> {
+/** O que um erro HTTP quer dizer. 429 diz se foi o limite do minuto ou do dia quando o provedor informa. */
+export function classify(status: number, raw: string): ErrorKind {
+  const b = raw.toLowerCase();
+  if (status === 429) {
+    if (/insufficient_quota|insufficient credit|credit balance/.test(b)) return "saldo";
+    if (/per[\s_-]?day|\(?\b(rpd|tpd)\b|daily/.test(b)) return "dia";
+    if (/per[\s_-]?min|\(?\b(rpm|tpm)\b/.test(b)) return "minuto";
+    return "limite";
+  }
+  if (status === 413 || (status === 400 && /context.?length|maximum context|too large|too many tokens/.test(b))) return "grande";
+  if ((status === 404 || status === 403) && /data policy|privacy/.test(b)) return "privacidade";
+  if (status === 410 || ((status === 404 || status === 400) && /model.{0,80}(not.?found|not exist|decommission|deprecat|no longer|retired|unavailable)|function.{0,120}not found|model_not_found|no endpoints found/.test(b))) return "modelo";
+  return status === 402 || /insufficient|credit|quota|billing|balance|saldo|payment/.test(b) ? "saldo"
+    : status === 401 || status === 403 ? "chave"
+    : status === 408 ? "tempo"
+    : status >= 500 ? "provedor"
+    : "recusado";
+}
+
+async function http(url: string, init: RequestInit & { signal?: AbortSignal }, as: "json" | "bytes" = "json", seen?: (h: Headers) => Reading | undefined): Promise<any> {
   let res: Response;
   try {
     res = await studioFetch(url, init);
@@ -36,24 +60,19 @@ async function http(url: string, init: RequestInit & { signal?: AbortSignal }, a
     throw new ProviderError((e as any)?.name === "AbortError" || (e as any)?.name === "TimeoutError" ? "tempo" : "rede", "sem resposta do provedor");
   }
   if (!res.ok) {
-    const body = (await res.text().catch(() => "")).slice(0, 400).toLowerCase();
-    const kind: ErrorKind =
-      res.status === 402 || /insufficient|credit|quota|billing|balance|saldo|payment/.test(body) ? "saldo"
-      : res.status === 401 || res.status === 403 ? "chave"
-      : res.status === 429 ? "limite"
-      : res.status === 408 ? "tempo"
-      : res.status >= 500 ? "provedor"
-      : "recusado";
-    throw new ProviderError(kind, `HTTP ${res.status}`);
+    const err = new ProviderError(classify(res.status, (await res.text().catch(() => "")).slice(0, 6000)), `HTTP ${res.status}`);
+    err.limits = seen?.(res.headers);
+    throw err;
   }
+  seen?.(res.headers);
   if (as === "bytes") return Buffer.from(await res.arrayBuffer());
   return res.json().catch(() => {
     throw new ProviderError("invalido", "resposta sem JSON");
   });
 }
 const J = { "Content-Type": "application/json" };
-const post = (url: string, headers: Record<string, string>, body: unknown, signal?: AbortSignal, as: "json" | "bytes" = "json") =>
-  http(url, { method: "POST", headers: { ...J, ...headers }, body: JSON.stringify(body), signal }, as);
+const post = (url: string, headers: Record<string, string>, body: unknown, signal?: AbortSignal, as: "json" | "bytes" = "json", seen?: (h: Headers) => Reading | undefined) =>
+  http(url, { method: "POST", headers: { ...J, ...headers }, body: JSON.stringify(body), signal }, as, seen);
 const get = (url: string, headers: Record<string, string>, signal?: AbortSignal, as: "json" | "bytes" = "json") => http(url, { method: "GET", headers, signal }, as);
 
 const anthropicH = (k: Key) => ({ "X-Api-Key": k.apiKey, "anthropic-version": "2023-06-01" });
@@ -79,26 +98,76 @@ function interactionPart(r: any, type: string): any {
 /** `images`: imagens anexadas ao pedido (ex.: thumbnails de concorrente no módulo YouTube), em base64. */
 export interface TextImage { mime: "image/jpeg" | "image/png" | "image/webp"; data: string }
 export interface TextRequest { system: string; user: string; maxTokens: number; images?: TextImage[] }
-export interface TextResult { text: string; inTokens: number; outTokens: number }
+export interface TextResult { text: string; inTokens: number; outTokens: number; limits?: Reading }
+/** Texto inteiro ou erro: resposta vazia ou cortada no limite de tamanho nunca segue adiante. */
+function whole(r: TextResult, cut: boolean): TextResult {
+  if (!cut && r.text.trim()) return r;
+  const e = new ProviderError(cut ? "cortado" : "vazio", cut ? "resposta cortada" : "resposta vazia");
+  e.used = r;
+  e.limits = r.limits;
+  throw e;
+}
 export const TEXT: Record<string, (k: Key, r: TextRequest, signal?: AbortSignal) => Promise<TextResult>> = {
   async anthropic(k, r, signal) {
     // sem temperature/top_p: os modelos atuais recusam valor diferente do padrão
     const d = await post("https://api.anthropic.com/v1/messages", anthropicH(k), { model: k.model, max_tokens: r.maxTokens, system: r.system, messages: [{ role: "user", content: r.images?.length ? [...r.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: r.user }] : r.user }] }, signal);
     if (d.stop_reason === "refusal") throw new ProviderError("recusado", "o modelo recusou o pedido");
     const text = (d.content || []).filter((c: any) => c?.type === "text").map((c: any) => c.text).join("");
-    return { text: String(need(text, "texto")), inTokens: d.usage?.input_tokens ?? tokensOf(r.system + r.user), outTokens: d.usage?.output_tokens ?? tokensOf(text) };
+    return whole({ text, inTokens: d.usage?.input_tokens ?? tokensOf(r.system + r.user), outTokens: d.usage?.output_tokens ?? tokensOf(text) }, d.stop_reason === "max_tokens");
   },
   async google(k, r, signal) {
     const d = await post(`${GOOGLE}/models/${encodeURIComponent(k.model)}:generateContent`, googleH(k), { contents: [{ role: "user", parts: [...(r.images || []).map((i) => ({ inline_data: { mime_type: i.mime, data: i.data } })), { text: r.user }] }], systemInstruction: { parts: [{ text: r.system }] }, generationConfig: { maxOutputTokens: r.maxTokens * 2 } }, signal);
     const text = (d.candidates?.[0]?.content?.parts || []).map((p: any) => p?.text || "").join("");
-    return { text: String(need(text, "texto")), inTokens: d.usageMetadata?.promptTokenCount ?? tokensOf(r.system + r.user), outTokens: d.usageMetadata?.candidatesTokenCount ?? tokensOf(text) };
+    return whole({ text, inTokens: d.usageMetadata?.promptTokenCount ?? tokensOf(r.system + r.user), outTokens: (d.usageMetadata?.candidatesTokenCount ?? tokensOf(text)) + (d.usageMetadata?.thoughtsTokenCount || 0) }, d.candidates?.[0]?.finishReason === "MAX_TOKENS");
   },
   async openai(k, r, signal) {
     const d = await post("https://api.openai.com/v1/responses", bearer(k), { model: k.model, instructions: r.system, input: r.images?.length ? [{ role: "user", content: [...r.images.map((i) => ({ type: "input_image", image_url: `data:${i.mime};base64,${i.data}` })), { type: "input_text", text: r.user }] }] : r.user }, signal);
     const text = (d.output || []).filter((o: any) => o?.type === "message").flatMap((o: any) => o.content || []).filter((c: any) => c?.type === "output_text").map((c: any) => c.text).join("");
-    return { text: String(need(text, "texto")), inTokens: d.usage?.input_tokens ?? tokensOf(r.system + r.user), outTokens: d.usage?.output_tokens ?? tokensOf(text) };
+    return whole({ text, inTokens: d.usage?.input_tokens ?? tokensOf(r.system + r.user), outTokens: d.usage?.output_tokens ?? tokensOf(text) }, d.status === "incomplete");
   },
 };
+
+// ---------- TEXTO NO FORMATO "CHAT COMPLETIONS" (NVIDIA, Groq, OpenRouter) ----------
+// Documentação lida em 06/12/2026; até esta entrega nenhum foi chamado com chave de verdade.
+// Endereços FIXOS: ninguém digita URL. O raciocínio do modelo fica no mínimo, porque ele gasta o
+// mesmo espaço da resposta.
+const num = (h: Headers, k: string) => (h.get(k) === null || h.get(k) === "" ? NaN : Number(h.get(k)));
+/** Cabeçalhos x-ratelimit do Groq: "requests" é por dia, "tokens" é por minuto. */
+function groqLimits(model: string, h: Headers): Reading | undefined {
+  const limit = num(h, "x-ratelimit-limit-requests"), left = num(h, "x-ratelimit-remaining-requests"), tpm = num(h, "x-ratelimit-limit-tokens");
+  if (!(limit > 0) || !(left >= 0)) return undefined;
+  const reset = durationMs(h.get("x-ratelimit-reset-requests"));
+  return { items: [{ label: `Pedidos por dia (${model.split("/").pop()})`, used: Math.max(0, limit - left), limit, unit: "pedidos", resetsAt: reset === null ? null : nowMs() + reset }], text: tpm > 0 ? `Limite de ${tpm.toLocaleString("pt-BR")} tokens por minuto.` : "" };
+}
+const CHAT: Record<string, { url: string; extra: (k: Key, max: number) => Record<string, unknown>; seen?: (model: string, h: Headers) => Reading | undefined }> = {
+  groq: { url: "https://api.groq.com/openai/v1/chat/completions", extra: (_k, max) => ({ max_completion_tokens: max, reasoning_effort: "low", include_reasoning: false }), seen: groqLimits },
+  openrouter: {
+    url: "https://openrouter.ai/api/v1/chat/completions",
+    // preço máximo = o do catálogo: modelo grátis nunca cai num provedor pago
+    extra: (k, max) => { const p = modelSpec("openrouter", "texto", k.model)!.price; return { max_tokens: max, reasoning: { enabled: false }, provider: { max_price: { prompt: p.in, completion: p.out } } }; },
+  },
+  nvidia: { url: "https://integrate.api.nvidia.com/v1/chat/completions", extra: (k, max) => ({ max_tokens: max, reasoning_effort: k.model.startsWith("nvidia/") ? "none" : "low" }) },
+};
+/** Espaço de resposta a pedir. 0 = não cabe no plano grátis (melhor nem mandar do que receber cortado). */
+export function chatRoom(service: string, model: string, free: boolean, inTokens: number, maxTokens: number): number {
+  const spec = modelSpec(service, "texto", model);
+  const room = Math.min(Math.max(maxTokens * 2, maxTokens + 1000), spec?.maxOut || Infinity, free && spec?.freeTpm ? spec.freeTpm - inTokens - 100 : Infinity);
+  return room >= maxTokens + 300 ? Math.floor(room) : 0;
+}
+for (const [service, c] of Object.entries(CHAT))
+  TEXT[service] = async (k, r, signal) => {
+    const max = chatRoom(service, k.model, Boolean(k.free), tokensOf(r.system + r.user), r.maxTokens);
+    if (!max) throw new ProviderError("grande", "pedido maior que o limite do plano");
+    let limits: Reading | undefined;
+    const user = r.images?.length ? [{ type: "text", text: r.user }, ...r.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.mime};base64,${i.data}` } }))] : r.user;
+    const d = await post(c.url, bearer(k), { model: k.model, messages: [{ role: "system", content: r.system }, { role: "user", content: user }], stream: false, ...c.extra(k, max) }, signal, "json", (h) => (limits = c.seen?.(k.model, h)));
+    // o OpenRouter pode responder 200 com o erro de quem hospeda o modelo
+    const fail = d.error || d.choices?.[0]?.error;
+    if (fail) throw new ProviderError(classify(Number(fail.code) || 502, JSON.stringify(fail)), "erro do modelo");
+    const ch = d.choices?.[0];
+    const text = String(ch?.message?.content || "").replace(/^\s*<think>[\s\S]*?<\/think>/, "").trim();
+    return whole({ text, inTokens: d.usage?.prompt_tokens ?? tokensOf(r.system + r.user), outTokens: d.usage?.completion_tokens ?? tokensOf(text), limits }, ch?.finish_reason === "length");
+  };
 
 // ---------- VOZ ----------
 export interface VoiceResult { audio: Buffer; ext: "mp3" | "wav" }
@@ -272,10 +341,31 @@ export async function downloadVideo(k: Key, url: string, signal?: AbortSignal): 
 
 // ---------- TESTAR CHAVE: uma consulta de leitura, que não gera nada ----------
 export interface TestResult { ok: boolean; message: string }
+/** Consultas GRATUITAS de cota e saldo, dos provedores que documentam uma. A conta é a do provedor inteiro (inclui uso fora do ContentHub). */
+export const READERS: Record<string, (k: Key, signal: AbortSignal) => Promise<Reading>> = {
+  openrouter: async (k, s) => {
+    const d = (await get("https://openrouter.ai/api/v1/key", bearer(k), s)).data || {};
+    const f = d.free_model_daily_requests;
+    const items: Reading["items"] = [];
+    const now = new Date(nowMs());
+    if (f && Number(f.limit) > 0 && Number(f.used) >= 0) items.push({ label: "Modelos grátis hoje", used: Number(f.used), limit: Number(f.limit), unit: "pedidos", resetsAt: Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) });
+    if (typeof d.limit === "number" && d.limit > 0 && typeof d.limit_remaining === "number") items.push({ label: "Limite de gasto da chave", used: Math.max(0, d.limit - d.limit_remaining), limit: d.limit, unit: "US$", resetsAt: null });
+    return { items };
+  },
+  elevenlabs: async (k, s) => {
+    const d = await get("https://api.elevenlabs.io/v1/user/subscription", { "xi-api-key": k.apiKey }, s);
+    const used = Number(d.character_count), limit = Number(d.character_limit), reset = Number(d.next_character_count_reset_unix);
+    return { items: limit > 0 && used >= 0 ? [{ label: "Créditos do plano no ciclo", used, limit, unit: "créditos", resetsAt: reset > 0 ? reset * 1000 : null }] : [] };
+  },
+  runway: async (k, s) => { const d = await get(`${RUNWAY}/v1/organization`, runwayH(k), s); return { items: [], text: Number.isFinite(d.creditBalance) ? `Saldo: ${Number(d.creditBalance).toLocaleString("pt-BR")} créditos.` : "" }; },
+};
 const TESTS: Record<string, (k: Key, signal: AbortSignal) => Promise<string>> = {
   anthropic: async (k, s) => { const d = await get("https://api.anthropic.com/v1/models", anthropicH(k), s); return `Chave aceita (${(d.data || []).length} modelos disponíveis).`; },
   google: async (k, s) => { const d = await get(`${GOOGLE}/models`, googleH(k), s); return `Chave aceita (${(d.models || []).length} modelos disponíveis).`; },
   openai: async (k, s) => { const d = await get("https://api.openai.com/v1/models", bearer(k), s); return `Chave aceita (${(d.data || []).length} modelos disponíveis).`; },
+  groq: async (k, s) => { const d = await get("https://api.groq.com/openai/v1/models", bearer(k), s); return `Chave aceita (${(d.data || []).length} modelos disponíveis).`; },
+  // a lista de modelos do OpenRouter e a da NVIDIA são públicas e não provam a chave
+  openrouter: async (k, s) => { const d = (await get("https://openrouter.ai/api/v1/key", bearer(k), s)).data; if (!d) throw new ProviderError("invalido", "sem dados"); const f = d.free_model_daily_requests; return `Chave aceita.${f?.limit > 0 ? ` Modelos grátis hoje: ${f.used} de ${f.limit} pedidos.` : ""}`; },
   elevenlabs: async (k, s) => {
     const d = await get("https://api.elevenlabs.io/v1/user/subscription", { "xi-api-key": k.apiKey }, s);
     const left = Number(d.character_limit) - Number(d.character_count);
@@ -293,7 +383,7 @@ const TESTS: Record<string, (k: Key, signal: AbortSignal) => Promise<string>> = 
   runway: async (k, s) => { const d = await get(`${RUNWAY}/v1/organization`, runwayH(k), s); return `Chave aceita. Saldo: ${Number(d.creditBalance ?? 0).toLocaleString("pt-BR")} créditos.`; },
   kling: async (k, s) => { const now = Date.now(); const d = await get(`${KLING}/account/costs?start_time=${now - 30 * 86_400_000}&end_time=${now}`, bearer(k), s); if (d.code !== 0) throw new ProviderError("chave", "recusada"); return "Chave aceita."; },
 };
-const TEST_FAIL: Record<ErrorKind, string> = {
+const TEST_FAIL: Partial<Record<ErrorKind, string>> = {
   chave: "O provedor recusou a chave. Confira se copiou inteira e se ela está ativa.", saldo: "A chave é válida, mas a conta está sem saldo ou cota.", limite: "O provedor limitou os pedidos agora. Tente de novo em instantes.",
   tempo: "O provedor não respondeu a tempo. Tente de novo.", rede: "Não foi possível falar com o provedor. Tente de novo.", recusado: "O provedor recusou a consulta.", invalido: "O provedor respondeu de um jeito inesperado.", provedor: "O provedor está com erro agora. Tente mais tarde.",
 };
@@ -304,7 +394,7 @@ export async function testKey(k: Key): Promise<TestResult> {
   try {
     return { ok: true, message: await fn(k, AbortSignal.timeout(12_000)) };
   } catch (e) {
-    return { ok: false, message: e instanceof ProviderError ? TEST_FAIL[e.kind] : "Não foi possível testar a chave." };
+    return { ok: false, message: e instanceof ProviderError ? TEST_FAIL[e.kind === "minuto" || e.kind === "dia" ? "limite" : e.kind] || TEST_FAIL.provedor! : "Não foi possível testar a chave." };
   }
 }
 

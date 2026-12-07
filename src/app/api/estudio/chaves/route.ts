@@ -3,6 +3,7 @@ import { FriendlyError } from "@/lib/errors";
 import { PURPOSE_KEYS, isService } from "@/lib/studio/catalog";
 import { budgetOf, settings } from "@/lib/studio/cost";
 import { limitsOf, spentByArea, spentByKey } from "@/lib/studio/limits";
+import { consumption } from "@/lib/studio/consumo";
 import { houseAllowed } from "@/lib/studio/chain";
 import { cleanAreaLimits, cleanChains, saveKey, studioKeys } from "@/lib/studio/keys";
 import { audit } from "@/lib/orgs";
@@ -27,11 +28,14 @@ export const GET = route("org", async ({ org, session }) => {
   const useHouse = o?.studio?.useHouse !== false;
   const covered = Object.fromEntries(PURPOSE_KEYS.map((p) => [p, useHouse ? cleanChains({ [p]: [...(cfg.chains?.[p] || []), ...house.map((h) => h.service)] })[p].filter((s) => houseAllowed(o, s) && house.some((h) => h.service === s && (h.purposes || []).includes(p))) : []]));
   const inUse = new Set(Object.values(covered).flat());
+  const admin = session!.isAdmin && !session!.impersonating;
+  const [use, houseUse] = [await consumption(org, docs), admin ? await consumption(null, await HouseCredential.find({}).lean()) : {}];
   return json({
-    keys: studioKeys(docs).map((k) => ({ ...k, spentBrl: used[k.service] || 0 })), chains: cleanChains(o?.ai?.chains), house: covered, useHouse, canManage: session!.canManage,
+    keys: studioKeys(docs).map((k) => ({ ...k, spentBrl: used[k.service] || 0, use: use[k.service] })),
+    quotas: [...Object.values(use), ...Object.values(houseUse)].flatMap((u) => u.quotas), chains: cleanChains(o?.ai?.chains), house: covered, useHouse, canManage: session!.canManage,
     houseAreas: Object.fromEntries(house.filter((h) => inUse.has(h.service)).map((h) => [h.service, h.areas || []])),
     areaLimits: o?.ai?.areaLimits || {}, areaSpent, freeFirst: o?.ai?.freeFirst !== false,
-    limits: await limitsOf(org, budget, session!.isAdmin && !session!.impersonating),
+    limits: await limitsOf(org, budget, admin),
   });
 });
 

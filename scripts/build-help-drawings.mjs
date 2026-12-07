@@ -352,6 +352,26 @@ export const DRAWINGS = [
     panels: [{ url: "pexels.com/api", brand: "Pexels", top: { t: "Entrar", n: 1 },
       main: [{ h: "Pexels API" }, { p: 3 }, { btn: "Your API Key", n: 2 }, { field: "Your API Key", value: "••••••••••••••••••••••••", copy: true, n: 3 }] }],
   },
+  {
+    id: "chave-google-gemini", place: "Google AI Studio", alt: "criar a chave de API", accent: "#1a73e8",
+    panels: [{ url: "aistudio.google.com/api-keys", brand: "Google AI Studio", top: { t: "Entrar", n: 1 },
+      main: [{ h: "API keys" }, { p: 2 }, { btn: "Create API key", n: 2 }, { field: "Nome", value: "ContentHub", n: 3 }, { field: "Sua chave", value: "AIza••••••••••••••••••••", copy: true, n: 4 }] }],
+  },
+  {
+    id: "chave-groq", place: "Groq", alt: "criar a chave de API", accent: "#f55036",
+    panels: [{ url: "console.groq.com/keys", brand: "GroqCloud", top: { t: "Log in", n: 1 },
+      main: [{ h: "API Keys" }, { p: 2 }, { btn: "Create API Key", n: 2 }, { field: "Nome", value: "ContentHub", n: 3 }, { field: "Sua chave", value: "gsk_••••••••••••••••••••", copy: true, n: 4 }] }],
+  },
+  {
+    id: "chave-openrouter", place: "OpenRouter", alt: "criar a chave de API", accent: "#6467f2",
+    panels: [{ url: "openrouter.ai/settings/keys", brand: "OpenRouter", top: { t: "Sign in", n: 1 },
+      main: [{ h: "API Keys" }, { p: 2 }, { btn: "Create Key", n: 2 }, { field: "Nome", value: "ContentHub", n: 3 }, { field: "Sua chave", value: "sk-or-••••••••••••••••••••", copy: true, n: 4 }] }],
+  },
+  {
+    id: "chave-nvidia", place: "NVIDIA", alt: "criar a chave de API", accent: "#76b900",
+    panels: [{ url: "build.nvidia.com", brand: "NVIDIA Build", top: { t: "Login", n: 1 },
+      main: [{ h: "API Keys" }, { p: 2 }, { btn: "Generate API Key", n: 2 }, { field: "Nome", value: "ContentHub", n: 3 }, { field: "Sua chave", value: "nvapi-••••••••••••••••••••", copy: true, n: 4 }] }],
+  },
 ];
 
 // Guia "Como ligar o canal" (tela do YouTube): um cartão pequeno por passo, legível no celular. São esquemas

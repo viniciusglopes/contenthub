@@ -12,7 +12,7 @@ import MediaAsset from "@/models/MediaAsset";
 import { HouseCredential } from "@/models/Platform";
 import StudioJob from "@/models/StudioJob";
 import VideoTemplate from "@/models/VideoTemplate";
-import { costUsd, modelSpec, tokensOf } from "./catalog";
+import { tokensOf } from "./catalog";
 import { areasOf, cleanNetworks } from "./areas";
 import { noKeyError, resolveChain, runChain } from "./chain";
 import { checkBudget } from "./cost";
@@ -20,13 +20,14 @@ import { assertQuota, runProcess, studioDir } from "./engine";
 import { probe } from "./ffmpeg";
 import { kitBlockers, kitText, loadKit } from "./kit";
 import type { KitT } from "./kitspec";
-import { TEXT, studioFetch } from "./providers";
+import { studioFetch } from "./providers";
 import { type Prompt, type ReelScript, type Scene, LIMITS, ScriptInvalid, finalCaption, parseJson, validateReel } from "./script";
 import { type Sector, sectorOf } from "./sectors";
 import { assertCloudArea, cloudCredFor, cloudForJob, recordCloudChars } from "./tts-cloud";
 import { PROVIDERS, cloudVoiceOf, edgeFallback, voiceLabel } from "./vozes";
 import { LANG_LABEL, STRUCTURES, type TemplateSettings, TemplateInvalid, VOICES, buildLook, defaultSettings, etaSeconds, langOf, licenseOf, normCategory, sceneCount, validateSettings, voiceOf } from "./cenas-spec";
-import { estimateFor, scriptError } from "./studio";
+import { TEXT_TOTAL_MS, estimateFor, scriptError } from "./studio";
+import { askText, confirmOf } from "./texto";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Org = Types.ObjectId;
@@ -478,19 +479,17 @@ export async function cenasScript(who: { org: Org; name: string }, project: Type
     return { script, ajustes: data?.ajustes };
   };
   try {
-    const { result, cred } = await runChain({ org: who.org, purpose: "texto", areas, units, what: "roteiro de Reel com cenas", project, by: who.name, timeoutMs: 90_000 }, async (c, signal, meter) => {
-      const run = async (prompt: Prompt) => {
-        const r = await TEXT[c.service](c, prompt, signal);
-        meter.add(r.inTokens + r.outTokens, "tokens", costUsd(modelSpec(c.service, "texto", c.model), r));
-        return r.text;
-      };
+    const out = await runChain({ org: who.org, purpose: "texto", areas, units, what: "roteiro de Reel com cenas", project, by: who.name, timeoutMs: 90_000, totalMs: TEXT_TOTAL_MS, confirmed }, async (c, signal, meter) => {
+      const run = (prompt: Prompt) => askText(c, prompt, signal, meter);
       try {
         return check(await run(p0));
       } catch (e) {
         if (!(e instanceof ScriptInvalid) || !(await meter.more())) throw e;
         return check(await run(cenasPrompt(kit, sector, settings, req, e.message)));
       }
-    });
+    }).catch((e) => confirmOf(who.org, e));
+    if ("needsConfirm" in out) return { needsConfirm: true, message: out.message, estimateUsd: out.estimateUsd, estimateBrl: out.estimateBrl };
+    const { result, cred } = out;
     const { overrides, applied } = modo === "prompt" ? overridesFromAi(result.ajustes, settings, categories) : { overrides: {}, applied: [] };
     return { needsConfirm: false, aiUsed: true, script: result.script, overrides, applied, message: applied.length ? `A IA escreveu o roteiro e ajustou: ${applied.join(", ")}.` : "A IA escreveu o roteiro seguindo o padrão.", provider: { service: cred.service, model: cred.model, house: cred.house } };
   } catch (e) {
@@ -641,7 +640,7 @@ export async function runCenasJob(job: any, dir: string, st: any, mark: (p: numb
     const label = provider ? PROVIDERS[provider].label : "";
     st.voz = { provedor: onCloud ? provider : "edge", voice: onCloud ? settings.voice.name : String(voz.fallback || voz.voice), aviso: cloud && !cloud.cred ? cloud.reason : out.aviso ? `o ${label} não respondeu` : "", quota: cloud?.quota?.level || "" };
     if (cloud?.cred && (out.nuvem_chars || !onCloud))
-      await recordCloudChars(org, cloud.cred, Number(out.nuvem_chars) || 0, onCloud, { what: "narração do vídeo com cenas", areas: areasOf(job.input.redes), job: job._id, project: job.project, error: onCloud ? "" : "falhou; narrado no edge-tts", ms: Date.now() - started });
+      await recordCloudChars(org, cloud.cred, Number(out.nuvem_chars) || 0, onCloud, { calls: Number(out.nuvem_pedidos) || 1, what: "narração do vídeo com cenas", areas: areasOf(job.input.redes), job: job._id, project: job.project, error: onCloud ? "" : "falhou; narrado no edge-tts", ms: Date.now() - started });
   }
   // 2) cenas da biblioteca (sorteio fixo por trabalho)
   const scenes = await pickScenes(org, settings, String(job._id));

@@ -1,5 +1,6 @@
 import { json, route } from "@/lib/api";
 import { FriendlyError } from "@/lib/errors";
+import { usageBreakdown } from "@/lib/studio/consumo";
 import { budgetOf, monthStart, usageReport } from "@/lib/studio/cost";
 
 // USO E CUSTOS da organização da sessão. ?de=AAAA-MM-DD&ate=AAAA-MM-DD (dias de Brasília);
@@ -16,5 +17,5 @@ export const GET = route("org", async ({ org, req }) => {
   const from = day(q.get("de"), false) ?? monthStart();
   const to = day(q.get("ate"), true) ?? new Date(Date.now() + 86_400_000);
   if (to <= from) throw new FriendlyError("A data final vem depois da inicial.", 400, "ate");
-  return json({ from, to, budget: await budgetOf(org), ...(await usageReport(org, from, to)) });
+  return json({ from, to, budget: await budgetOf(org), ...(await usageReport(org, from, to)), ...(await usageBreakdown(org, from, to)) });
 });

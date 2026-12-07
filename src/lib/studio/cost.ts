@@ -53,11 +53,11 @@ export async function settings(): Promise<typeof STUDIO_DEFAULTS & { chains: Rec
   return { ...STUDIO_DEFAULTS, ...Object.fromEntries(Object.keys(STUDIO_DEFAULTS).filter((k) => typeof s?.[k] === "number").map((k) => [k, s[k]])), chains: s?.chains || {} } as any;
 }
 
-export interface UsageInput { purpose: string; service: string; model?: string; what?: string; units?: number; unit?: string; costUsd?: number; ok?: boolean; error?: string; ms?: number; house?: boolean; areas?: string[]; job?: unknown; project?: unknown; by?: string }
+export interface UsageInput { purpose: string; service: string; model?: string; what?: string; units?: number; unit?: string; costUsd?: number; ok?: boolean; calls?: number; kind?: string; error?: string; ms?: number; house?: boolean; areas?: string[]; job?: unknown; project?: unknown; by?: string }
 export async function recordUsage(org: Org, u: UsageInput, now: number = nowMs()): Promise<void> {
   const fx = await usdBrl(now);
   const costUsd = Math.max(0, u.costUsd || 0);
-  await AiUsage.create({ organization: org, at: new Date(now), purpose: u.purpose, service: u.service, model: u.model || "", what: u.what || "", units: u.units || 0, unit: u.unit || "", costUsd, costBrl: costUsd * fx.rate, fxRate: fx.rate, fxDate: fx.date, fxSource: fx.source, ok: u.ok !== false, error: (u.error || "").slice(0, 200), ms: u.ms || 0, house: Boolean(u.house), areas: u.areas?.length ? u.areas : ["sem_rede"], job: u.job || null, project: u.project || null, by: u.by || "" });
+  await AiUsage.create({ organization: org, at: new Date(now), purpose: u.purpose, service: u.service, model: u.model || "", what: u.what || "", units: u.units || 0, unit: u.unit || "", costUsd, costBrl: costUsd * fx.rate, fxRate: fx.rate, fxDate: fx.date, fxSource: fx.source, ok: u.ok !== false, calls: u.calls ?? 1, kind: u.kind, error: (u.error || "").slice(0, 200), ms: u.ms || 0, house: Boolean(u.house), areas: u.areas?.length ? u.areas : ["sem_rede"], job: u.job || null, project: u.project || null, by: u.by || "" });
   if (u.job && costUsd) await StudioJob.updateOne({ _id: u.job as any, organization: org }, { $inc: { spentUsd: costUsd } });
 }
 
@@ -116,7 +116,7 @@ export async function assertUnderCap(org: Org, now: number = nowMs()): Promise<v
 export async function usageReport(org: Org, from: Date, to: Date) {
   const match = { organization: org, at: { $gte: from, $lt: to } };
   const [byService, rows] = await Promise.all([
-    AiUsage.aggregate([{ $match: match }, { $group: { _id: { purpose: "$purpose", service: "$service", model: "$model", house: "$house" }, calls: { $sum: 1 }, failed: { $sum: { $cond: ["$ok", 0, 1] } }, units: { $sum: "$units" }, unit: { $last: "$unit" }, usd: { $sum: "$costUsd" }, brl: { $sum: "$costBrl" } } }, { $sort: { usd: -1 } }]),
+    AiUsage.aggregate([{ $match: match }, { $group: { _id: { purpose: "$purpose", service: "$service", model: "$model", house: "$house" }, calls: { $sum: { $ifNull: ["$calls", 1] } }, failed: { $sum: { $cond: ["$ok", 0, 1] } }, units: { $sum: "$units" }, unit: { $last: "$unit" }, usd: { $sum: "$costUsd" }, brl: { $sum: "$costBrl" } } }, { $sort: { usd: -1 } }]),
     AiUsage.find(match).sort({ at: -1 }).limit(200).lean(),
   ]);
   return {

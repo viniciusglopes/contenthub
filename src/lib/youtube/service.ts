@@ -14,10 +14,11 @@ import { fetchTopVideos, youtubeKey } from "@/lib/competitors/youtube";
 import { mediaPath, resolveMedia } from "@/lib/media/store";
 import type { Area } from "@/lib/studio/areas";
 import { runChain } from "@/lib/studio/chain";
-import { costUsd, modelSpec, tokensOf } from "@/lib/studio/catalog";
+import { askText, confirmOf } from "@/lib/studio/texto";
+import { tokensOf } from "@/lib/studio/catalog";
 import { checkBudget } from "@/lib/studio/cost";
-import { TEXT, type TextImage, studioFetch } from "@/lib/studio/providers";
-import { estimateFor } from "@/lib/studio/studio";
+import { type TextImage, studioFetch } from "@/lib/studio/providers";
+import { TEXT_TOTAL_MS, estimateFor } from "@/lib/studio/studio";
 import MediaAsset from "@/models/MediaAsset";
 import { YtChannel, YtVideo } from "@/models/YouTube";
 import { installDemoAi } from "./demo-ai";
@@ -83,16 +84,12 @@ type AskOut<T> = Asked | { needsConfirm: false; result: T; provider: string };
 
 async function ask<T>(who: Who, project: Types.ObjectId, what: string, prompt: YtPrompt, parse: (raw: string) => T, confirmed: boolean, images: TextImage[] = []): Promise<AskOut<T>> {
   const areas: Area[] = ["youtube"];
-  const units = () => ({ inTokens: tokensOf(prompt.system + prompt.user) + images.length * 1600, outTokens: prompt.maxTokens });
+  const units = () => ({ inTokens: tokensOf(prompt.system + prompt.user) + images.length * 1600, outTokens: prompt.maxTokens, pics: images.length });
   const est = await estimateFor(who.org, "texto", areas, units, "ou escreva o texto à mão no campo");
   const budget = await checkBudget(who.org, est.usd, confirmed);
   if (budget.needsConfirm) return { needsConfirm: true, message: budget.message, estimateUsd: budget.estimateUsd, estimateBrl: budget.estimateBrl };
-  const { result, cred } = await runChain({ org: who.org, purpose: "texto", areas, units, what, project, by: who.name, timeoutMs: prompt.maxTokens > 4000 ? 240_000 : 120_000 }, async (c, signal, meter) => {
-    const run = async (p: YtPrompt) => {
-      const r = await TEXT[c.service](c, { system: p.system, user: p.user, maxTokens: p.maxTokens, images }, signal);
-      meter.add(r.inTokens + r.outTokens, "tokens", costUsd(modelSpec(c.service, "texto", c.model), r));
-      return r.text;
-    };
+  const out = await runChain({ org: who.org, purpose: "texto", areas, units, what, project, by: who.name, timeoutMs: prompt.maxTokens > 4000 ? 240_000 : 120_000, totalMs: TEXT_TOTAL_MS, confirmed }, async (c, signal, meter) => {
+    const run = (p: YtPrompt) => askText(c, { system: p.system, user: p.user, maxTokens: p.maxTokens, images }, signal, meter);
     try {
       return parse(await run(prompt));
     } catch (e) {
@@ -100,7 +97,9 @@ async function ask<T>(who: Who, project: Types.ObjectId, what: string, prompt: Y
       // segunda chance no mesmo provedor, dizendo o que faltou
       return parse(await run({ ...prompt, user: `${prompt.user}\n\nSua resposta anterior foi recusada: ${e.message}. Refaça seguindo o formato.` }));
     }
-  });
+  }).catch((e) => confirmOf(who.org, e));
+  if ("needsConfirm" in out) return { needsConfirm: true, message: out.message, estimateUsd: out.estimateUsd, estimateBrl: out.estimateBrl };
+  const { result, cred } = out;
   return { needsConfirm: false, result, provider: `${cred.service}:${cred.model}${cred.house ? " (chave da casa)" : ""}` };
 }
 

@@ -9,13 +9,13 @@ import Organization from "@/models/Organization";
 import Post from "@/models/Post";
 import { type Purpose, clipSeconds, costUsd, modelSpec, tokensOf } from "./catalog";
 import { type Area, type Network, areasOf, areasText, cleanNetworks } from "./areas";
-import { attemptText, keyRef, noKeyError, quotaOut, resolveChain, runChain } from "./chain";
+import { askText, confirmOf } from "./texto";
+import { attemptText, callCost, cantDo, keyRef, noKeyError, quotaOut, resolveChain, runChain } from "./chain";
 import { type BudgetCheck, checkBudget, dayKeyBR } from "./cost";
 import { renderCarousel } from "./engine";
 import { type KeyRef, whyNot } from "./limits";
 import { engineKit, kitBlockers, kitText, loadKit } from "./kit";
 import type { KitT } from "./kitspec";
-import { TEXT } from "./providers";
 import { type CarouselScript, type Prompt, type ReelScript, ScriptInvalid, VISUAL_MODELS, type VisualModel, altTexts, captionChunks, carouselPrompt, finalCaption, parseJson, readSeconds, reelPrompt, themesPrompt, validateCarousel, validateReel, validateThemes } from "./script";
 import { type Sector, sectorOf } from "./sectors";
 
@@ -36,16 +36,19 @@ const guard = <T>(fn: () => T): T => {
   }
 };
 
+/** Tempo somado das tentativas de texto: a 1ª nunca come a margem da próxima (medido: Gemini grátis passou de 100 s). */
+export const TEXT_TOTAL_MS = 280_000;
 export interface Estimate { usd: number; service: string; model: string; house: boolean; key: KeyRef }
 /** Custo na IA que vai mesmo responder: a 1ª liberada para as áreas e que cabe nos limites dela. Nenhuma = erro claro. */
 export async function estimateFor(org: Org, purpose: Purpose, areas: Area[], units: (model: ReturnType<typeof modelSpec>) => Parameters<typeof costUsd>[1], orElse = ""): Promise<Estimate> {
   const creds = await resolveChain(org, purpose, areas);
   if (!creds.length) throw await noKeyError(org, purpose, areas, orElse);
   const blocked: string[] = [];
-  for (const c of creds) {
-    const spec = modelSpec(c.service, purpose, c.model);
-    const usd = costUsd(spec, units(spec));
-    const why = (await quotaOut(org, c)) ? "cota grátis do mês esgotada" : await whyNot({ org, key: keyRef(c), areas, usd, skipCap: true }); // o teto geral é do checkBudget
+  for (const [i, c] of creds.entries()) {
+    const u = units(modelSpec(c.service, purpose, c.model));
+    const usd = callCost(c, purpose, u);
+    const freeLater = !c.free && creds.slice(i + 1).some((x) => x.free); // teto cheio não impede a grátis que vem depois
+    const why = (await quotaOut(org, c)) ? "cota grátis do mês esgotada" : cantDo(c, purpose, u) || await whyNot({ org, key: keyRef(c), areas, usd, skipCap: !freeLater }); // o teto geral é do checkBudget
     if (!why) return { usd, service: c.service, model: c.model, house: c.house, key: keyRef(c) };
     blocked.push(attemptText({ service: c.service, model: c.model, house: c.house, ok: false, ms: 0, error: why }));
   }
@@ -83,12 +86,8 @@ export async function generateScript(who: Who, projectId: Types.ObjectId, kind: 
   if (budget.needsConfirm) return { needsConfirm: true, check: budget };
 
   const what = kind === "temas" ? "sugestão de temas" : kind === "carrossel" ? "roteiro de carrossel" : "roteiro de Reel";
-  const { result, cred, attempts } = await runChain({ org: who.org, purpose: "texto", areas, units, what, project: projectId, by: who.name, timeoutMs: 90_000 }, async (c, signal, meter) => {
-    const run = async (prompt: Prompt) => {
-      const r = await TEXT[c.service](c, prompt, signal);
-      meter.add(r.inTokens + r.outTokens, "tokens", costUsd(modelSpec(c.service, "texto", c.model), r));
-      return r.text;
-    };
+  const out = await runChain({ org: who.org, purpose: "texto", areas, units, what, project: projectId, by: who.name, timeoutMs: 90_000, totalMs: TEXT_TOTAL_MS, confirmed }, async (c, signal, meter) => {
+    const run = (prompt: Prompt) => askText(c, prompt, signal, meter);
     try {
       return check(await run(p0));
     } catch (e) {
@@ -96,7 +95,9 @@ export async function generateScript(who: Who, projectId: Types.ObjectId, kind: 
       // uma segunda chance no mesmo provedor, devolvendo o motivo da recusa
       return check(await run(build(e.message)));
     }
-  });
+  }).catch((e) => confirmOf(who.org, e));
+  if ("needsConfirm" in out) return { needsConfirm: true, check: out };
+  const { result, cred, attempts } = out;
   const provider = { service: cred.service, model: cred.model, house: cred.house };
   const tries = attempts.map((a) => ({ service: a.service, ok: a.ok, error: a.error }));
   return kind === "temas" ? { needsConfirm: false, kind, themes: result as string[], provider, attempts: tries } : { needsConfirm: false, kind, script: result as CarouselScript | ReelScript, provider, attempts: tries };

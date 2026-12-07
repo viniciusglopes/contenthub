@@ -301,15 +301,15 @@ def op_tts(p):
     os.makedirs(p['saida'], exist_ok=True)
     nv = p.get('nuvem') or {}
     if v.get('provider') in ('azure', 'google') and nv.get('provider') == v.get('provider'):
-        sent = [0]  # caracteres que a nuvem narrou (contam na cota mesmo se uma fala seguinte falhar)
+        sent = [0, 0]  # [caracteres, pedidos feitos à nuvem]: caracteres que a nuvem narrou (contam na cota mesmo se uma fala seguinte falhar)
         try:
             out = _tts_nuvem(p, sent)
-            return {'falas': out, 'provedor': v['provider'], 'nuvem_chars': sent[0], 'aviso': ''}
+            return {'falas': out, 'provedor': v['provider'], 'nuvem_chars': sent[0], 'nuvem_pedidos': sent[1], 'aviso': ''}
         except Exception as e:  # rede, chave recusada, cota esgotada: todas as falas vão para o edge-tts
             aviso = f'{type(e).__name__}: {str(e)[:200]}'
             p = dict(p, voz={'voice': v.get('fallback') or 'pt-BR-AntonioNeural', 'rate': v.get('rate', '+0%'), 'pitch': v.get('pitch', '+0Hz')})
             p['fake'] = bool(p.get('fake'))
-            return {'falas': _tts_edge(p), 'provedor': 'edge', 'nuvem_chars': sent[0], 'aviso': aviso}
+            return {'falas': _tts_edge(p), 'provedor': 'edge', 'nuvem_chars': sent[0], 'nuvem_pedidos': sent[1], 'aviso': aviso}
     return {'falas': _tts_edge(p), 'provedor': 'edge', 'nuvem_chars': 0, 'aviso': ''}
 
 
@@ -318,6 +318,8 @@ def _tts_nuvem(p, sent):
     out = []
     for i, text in enumerate(p['falas']):
         mp3 = os.path.join(p['saida'], f'voz_{i}.mp3')
+        if p.get('fake'):
+            sent[1] += 1
         if p.get('fake') == 'nuvem_falha':
             raise ErroVoz(f"{nv['provider']} recusou (simulado)")
         if p.get('fake'):
@@ -325,6 +327,7 @@ def _tts_nuvem(p, sent):
         else:
             erro, words = '', None
             for tent in range(2):
+                sent[1] += 1
                 try:
                     if nv['provider'] == 'google':
                         words = _google(nv, v['voice'], v.get('rate', '+0%'), v.get('pitch', '+0Hz'), text, mp3)

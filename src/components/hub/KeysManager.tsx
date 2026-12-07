@@ -6,10 +6,12 @@ import { ArrowDown, ArrowUp, Check, CircleAlert, KeyRound, Plus } from "lucide-r
 import { fieldCls, ghostBtn, primaryBtn } from "@/components/brand";
 import { type Result, fmtWhen } from "@/components/http";
 import { AREAS, AREA_KEYS, type Area } from "@/lib/studio/areas";
-import { PRICES_CHECKED, PURPOSES, PURPOSE_KEYS, type ModelSpec, type Purpose, SERVICES } from "@/lib/studio/catalog";
+import { PRICES_CHECKED, PURPOSES, PURPOSE_KEYS, type ModelSpec, type Purpose, SERVICES, TERMS_CHECKED, canBeFree, isFreeUse } from "@/lib/studio/catalog";
+import type { KeyUse } from "@/lib/studio/consumo-spec";
+import { KeyConsumption } from "./Consumo";
 import { Card, Field, Notice, fmtBrl, linkBtn } from "@/components/studio/shared";
 
-export interface KeyT { service: string; active: boolean; hasKey: boolean; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; areas: string[]; limitBrl: number | null; freePlan: boolean; spentBrl: number; lastTest: { at: string; ok: boolean; message: string } | null }
+export interface KeyT { service: string; active: boolean; hasKey: boolean; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; areas: string[]; limitBrl: number | null; freePlan: boolean; spentBrl: number; use?: KeyUse; lastTest: { at: string; ok: boolean; message: string } | null }
 export interface KeysApi {
   save: (body: Record<string, unknown>) => Promise<Result<unknown>>;
   remove: (service: string) => Promise<Result<unknown>>;
@@ -20,7 +22,7 @@ export interface KeysApi {
 const areaNames = (list: string[]) => (list.length ? `só ${list.map((a) => AREAS[a as Area] || a).join(", ")}` : "todas as áreas");
 
 export const priceText = (p: Purpose, m: ModelSpec) =>
-  p === "texto" ? `US$ ${m.price.in} / ${m.price.out} por 1M tokens` : p === "voz" ? `US$ ${m.price.kchars} por 1.000 caracteres` : p === "imagem" ? `US$ ${m.price.image} por imagem` : p === "video" ? `US$ ${m.price.second} por segundo` : "";
+  p === "texto" && !m.price.in && !m.price.out ? "sem custo por token" : p === "texto" ? `US$ ${m.price.in} / ${m.price.out} por 1M tokens` : p === "voz" ? `US$ ${m.price.kchars} por 1.000 caracteres` : p === "imagem" ? `US$ ${m.price.image} por imagem` : p === "video" ? `US$ ${m.price.second} por segundo` : "";
 
 interface Form { service: string; apiKey: string; purposes: string[]; models: Record<string, string>; extra: Record<string, string>; active: boolean; isNew: boolean; all: boolean; areas: string[]; limitBrl: string; freePlan: boolean }
 
@@ -37,7 +39,9 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
   const open = (service: string, isNew: boolean) => {
     const k = keys.find((x) => x.service === service);
     setError(null);
-    setForm({ service, apiKey: "", purposes: k?.purposes ?? Object.keys(SERVICES[service]?.purposes || {}), models: { ...(k?.models || {}) }, extra: { ...(k?.extra || {}) }, active: k?.active ?? true, isNew, all: !k?.areas.length, areas: k?.areas ?? [], limitBrl: k?.limitBrl == null ? "" : String(k.limitBrl).replace(".", ","), freePlan: k?.freePlan ?? false });
+    // provedor só de teste (NVIDIA) começa fora das redes: não entra sozinho em conteúdo publicado
+    const trial = isNew && SERVICES[service]?.terms?.tone === "warn";
+    setForm({ service, apiKey: "", purposes: k?.purposes ?? Object.keys(SERVICES[service]?.purposes || {}), models: { ...(k?.models || {}) }, extra: { ...(k?.extra || {}) }, active: k?.active ?? true, isNew, all: !trial && !k?.areas.length, areas: k?.areas ?? (trial ? ["sem_rede"] : []), limitBrl: k?.limitBrl == null ? "" : String(k.limitBrl).replace(".", ","), freePlan: k?.freePlan ?? false });
   };
   // "Cadastrar chave de texto" (aviso do Hub): provedor de texto ainda livre; se todos já têm chave, edita a que existe
   const formRef = useRef<HTMLFormElement>(null);
@@ -71,12 +75,14 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
     setTests((t) => ({ ...t, [service]: r }));
     setBusy("");
   }
-  const isFree = (s: string) => Boolean(keys.find((k) => k.service === s)?.freePlan);
+  const isFree = (s: string, p: Purpose) => { const k = keys.find((x) => x.service === s); return isFreeUse(s, p, k?.models[p], k?.freePlan); };
+  /** Marcou plano grátis: o modelo de texto pago não pode ficar escolhido. */
+  const setFree = (on: boolean) => { const list = spec?.purposes.texto || []; const now = list.find((m) => m.id === form!.models.texto) || list[0]; change({ freePlan: on, ...(on && !spec?.freeQuota && now && !now.free ? { models: { ...form!.models, texto: list.find((m) => m.free)!.id } } : {}) }, "freePlan"); };
   /** Ordem efetiva de uma finalidade: a escolhida, depois as demais chaves que servem. */
   const chainOf = (p: Purpose) => {
     const able = keys.filter((k) => k.active && k.hasKey && k.purposes.includes(p)).map((k) => k.service);
     const list = [...(chains[p] || []).filter((s) => able.includes(s)), ...able.filter((s) => !(chains[p] || []).includes(s))];
-    return freeFirst ? [...list.filter(isFree), ...list.filter((s) => !isFree(s))] : list;
+    return freeFirst ? [...list.filter((s) => isFree(s, p)), ...list.filter((s) => !isFree(s, p))] : list;
   };
   async function move(p: Purpose, i: number, d: number) {
     const list = chainOf(p);
@@ -118,12 +124,12 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                     <li key={s} className="flex items-center gap-2 text-sm bg-gray-800/60 rounded-lg px-2.5 py-1.5">
                       <span className="text-[11px] font-bold text-brand-400 w-5 shrink-0">{i + 1}º</span>
                       <span className="text-gray-100 shrink-0">{SERVICES[s].label}</span>
-                      {k.freePlan && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-300 shrink-0">grátis</span>}
-                      <span className="text-xs text-gray-500 truncate flex-1" title={`${m.label} · ${priceText(p, m)}`}>{m.label} · {priceText(p, m)}</span>
+                      {isFree(s, p) && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-500/15 text-green-300 shrink-0">grátis</span>}
+                      <span className="text-xs text-gray-500 truncate flex-1" title={`${m.label} · ${isFree(s, p) ? "custo R$ 0" : priceText(p, m)}`}>{m.label} · {isFree(s, p) ? "custo R$ 0" : priceText(p, m)}</span>
                       {canManage && list.length > 1 && (
                         <span className="flex shrink-0">
-                          <button type="button" disabled={i === 0 || busy !== "" || (freeFirst && isFree(s) !== isFree(list[i - 1]))} onClick={() => move(p, i, -1)} aria-label={`Subir ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowUp size={14} /></button>
-                          <button type="button" disabled={i === list.length - 1 || busy !== "" || (freeFirst && isFree(s) !== isFree(list[i + 1]))} onClick={() => move(p, i, 1)} aria-label={`Descer ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowDown size={14} /></button>
+                          <button type="button" disabled={i === 0 || busy !== "" || (freeFirst && isFree(s, p) !== isFree(list[i - 1], p))} onClick={() => move(p, i, -1)} aria-label={`Subir ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowUp size={14} /></button>
+                          <button type="button" disabled={i === list.length - 1 || busy !== "" || (freeFirst && isFree(s, p) !== isFree(list[i + 1], p))} onClick={() => move(p, i, 1)} aria-label={`Descer ${SERVICES[s].label}`} className="p-1 text-gray-400 hover:text-white disabled:opacity-30"><ArrowDown size={14} /></button>
                         </span>
                       )}
                     </li>
@@ -148,6 +154,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
             <p className="text-xs mt-1">{houseScope ? "Sem chave da casa, cada cliente precisa da própria." : "Sem chave, o Estúdio segue funcionando com roteiro escrito à mão e Reel sem voz."}</p>
           </div>
         )}
+        {keys.length > 0 && <p className="text-xs text-gray-500" data-testid="nota-consumo">O consumo abaixo é o que o ContentHub contou, inclusive pedidos que falharam. Uso da mesma chave fora daqui não entra.</p>}
         <ul className="divide-y divide-gray-800">
           {keys.map((k) => {
             const t = tests[k.service] || (k.lastTest ? { ok: k.lastTest.ok, message: k.lastTest.message } : null);
@@ -169,7 +176,8 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                     )}
                   </span>
                 )}
-                <span className="w-full text-xs text-gray-400" data-testid={`regras-${k.service}`}>Quem pode usar: <span className="text-gray-200">{areaNames(k.areas)}</span> · usado no mês {fmtBrl(k.spentBrl)}{k.limitBrl !== null && ` de ${fmtBrl(k.limitBrl)}`}{k.freePlan && " · plano grátis"}</span>
+                <span className="w-full text-xs text-gray-400" data-testid={`regras-${k.service}`}>Quem pode usar: <span className="text-gray-200">{areaNames(k.areas)}</span>{k.limitBrl !== null && ` · ${fmtBrl(k.spentBrl)} de ${fmtBrl(k.limitBrl)} do limite do mês`}{k.freePlan && (SERVICES[k.service].freeQuota || Object.keys(SERVICES[k.service].purposes).length === 1 ? " · plano grátis" : " · plano grátis (só texto)")}</span>
+                {k.use && <KeyConsumption service={k.service} use={k.use} />}
               </li>
             );
           })}
@@ -188,6 +196,14 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                 <input className={fieldCls(error?.field === "apiKey")} type="password" autoComplete="off" value={form.apiKey} onChange={(e) => change({ apiKey: e.target.value }, "apiKey")} placeholder={form.isNew ? "Cole a chave aqui" : "•••••••• (guardada)"} data-testid="campo-chave" />
               </Field>
             </div>
+            {spec.terms && (
+              <div data-testid="aviso-provedor">
+                <Notice tone={spec.terms.tone}>
+                  {spec.terms.text} <span className="whitespace-nowrap"><a className="underline" href={spec.terms.url} target="_blank" rel="noreferrer">Termos oficiais</a> (lidos em {TERMS_CHECKED})</span>
+                  {spec.guide && <> · <a className="underline" href={`/?view=ajuda&artigo=${spec.guide}`} target="_blank" data-testid="passo-a-passo">Passo a passo para pegar a chave</a></>}
+                </Notice>
+              </div>
+            )}
             <div>
               <p className="text-xs text-gray-400 mb-1.5">Para que serve {error?.field === "purposes" && <span className="text-red-400">· {error.msg}</span>}</p>
               <div className="space-y-1.5">
@@ -198,12 +214,12 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
                       {PURPOSES[p].label}
                     </label>
                     <select className="flex-1 min-w-[200px] bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200 disabled:opacity-40" disabled={!form.purposes.includes(p)} value={form.models[p] || spec.purposes[p]![0].id} onChange={(e) => change({ models: { ...form.models, [p]: e.target.value } }, "purposes")} aria-label={`Modelo de ${PURPOSES[p].label}`}>
-                      {spec.purposes[p]!.map((m) => <option key={m.id} value={m.id}>{m.label} · {priceText(p, m)}</option>)}
+                      {spec.purposes[p]!.map((m) => <option key={m.id} value={m.id} disabled={form.freePlan && p === "texto" && !spec.freeQuota && !m.free}>{m.label} · {isFreeUse(form.service, p, m.id, form.freePlan) ? "custo R$ 0" : priceText(p, m)}</option>)}
                     </select>
                   </div>
                 ))}
               </div>
-              <p className="text-[11px] text-gray-500 mt-1.5">Preços lidos na página oficial em {PRICES_CHECKED}. Como se paga: {spec.pay}. O custo mostrado no sistema é estimado.</p>
+              <p className="text-[11px] text-gray-500 mt-1.5">Preços lidos na página oficial em {spec.terms && Object.keys(spec.purposes).length === 1 ? TERMS_CHECKED : PRICES_CHECKED}. Como se paga: {spec.pay}. O custo mostrado no sistema é estimado.</p>
             </div>
             {(spec.extra || []).map((f) => (
               <Field key={f.key} label={f.label} hint={f.hint} error={error?.field === f.key ? error.msg : ""}>
@@ -229,7 +245,7 @@ export default function KeysManager({ keys, chains, canManage, api, house, house
               <Field label="Limite por mês (R$)" hint="vazio = sem limite" error={error?.field === "limitBrl" ? error.msg : ""}>
                 <input className={fieldCls(error?.field === "limitBrl")} inputMode="decimal" value={form.limitBrl} onChange={(e) => change({ limitBrl: e.target.value }, "limitBrl")} placeholder="Ex.: 50" data-testid="limite-chave" />
               </Field>
-              {spec.freeQuota && <label className="flex items-start gap-2 text-sm text-gray-200 md:pt-5"><input type="checkbox" className="mt-1" checked={form.freePlan} onChange={(e) => change({ freePlan: e.target.checked }, "freePlan")} data-testid="plano-gratis" /><span>Esta chave é do plano grátis<span className="block text-xs text-gray-500">Marque só se você confirmou no site do provedor. Na dúvida, deixe sem marcar.</span></span></label>}
+              {canBeFree(form.service) && <label className="flex items-start gap-2 text-sm text-gray-200 md:pt-5"><input type="checkbox" className="mt-1" checked={form.freePlan} onChange={(e) => setFree(e.target.checked)} data-testid="plano-gratis" /><span>Esta chave é do plano grátis<span className="block text-xs text-gray-500">Marque só se você confirmou no site do provedor. Na dúvida, deixe sem marcar.{!spec.freeQuota && ` O custo${Object.keys(spec.purposes).length > 1 ? " do texto" : ""} fica R$ 0 aqui e não conta nos limites. Se o projeto tiver cobrança ativada, o provedor cobra e o ContentHub não vê.`}</span></span></label>}
             </div>
             <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={form.active} onChange={(e) => change({ active: e.target.checked }, "active")} /> Chave ligada</label>
             {error && !inField(error.field) && <Notice tone="bad">{error.msg}</Notice>}

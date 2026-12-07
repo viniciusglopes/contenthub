@@ -131,6 +131,13 @@ export const ARTICLES: Article[] = [
     "admin": false,
     "tags": [
       "hub de ia",
+      "consumo",
+      "pedidos",
+      "tokens",
+      "cota",
+      "nvidia",
+      "groq",
+      "openrouter",
       "limite",
       "reais",
       "quem pode usar",
@@ -144,7 +151,7 @@ export const ARTICLES: Article[] = [
       "teto",
       "integrações"
     ],
-    "body": "# Chaves de IA e teto de gasto\n\nAs chaves ficam no **Hub de IA**, no menu principal, e valem para **todos os projetos** da conta. Em cada chave você escolhe quais redes podem usar:\n\n- **Texto**: temas e roteiros do Estúdio; etapas do YouTube, da nota do nicho ao briefing da thumbnail.\n- **Voz**: narração do Reel e do Reel com cenas.\n- **Imagem**: fundo das cenas do Reel.\n- **Vídeo**: cenas do Reel com vídeo de IA.\n\nSem chave nenhuma o Estúdio já funciona: você escreve o roteiro e o sistema faz a arte e o vídeo. A IA entra para **escrever roteiros**, **narrar** (Reel comum) e **gerar imagem ou vídeo**.\n\n## Cadastrar uma chave\n\n1. No menu, clique em **Hub de IA** e fique na aba **Chaves de IA**.\n2. Escolha o serviço, cole a chave e marque para que ela serve (texto, voz, imagem, vídeo).\n3. Clique em **Testar**.\n\n**O que você deve ver:** \"Chave funcionando\". A chave fica guardada criptografada e não volta para a tela.\n\nSe tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta primeiro; se uma falhar, a próxima liberada para a mesma rede tenta.\n\n## Quem pode usar cada chave\n\n1. Na chave, clique em **Editar**.\n2. Em **Quem pode usar**, deixe **Todas as áreas** ou marque **Só estas** e escolha: YouTube, Instagram, TikTok, Facebook, X ou Sem rede definida.\n3. Clique em **Salvar**.\n\n- Vale a **rede para onde o conteúdo vai**, não a tela aberta. No Estúdio você escolhe em **Para quais redes**; o módulo YouTube conta sempre como YouTube.\n- Post para duas redes só usa chave liberada para **as duas**.\n- Se a chave falhar ou bater o limite, o sistema nunca usa uma chave de outra rede: ele avisa.\n\n## Limites em reais\n\n- **Por IA**: campo **Limite por mês (R$)** dentro da chave.\n- **Por rede**: quadro **Limite por rede**, na mesma aba.\n- Vazio quer dizer sem limite. O valor é **estimado** pela tabela de preços, e o sistema confere antes de gerar.\n- Post para duas redes conta inteiro no limite das duas.\n- Em **80%** e em **100%** aparece um aviso no Hub e no menu.\n\n## Grátis primeiro\n\nEm **Ordem das IAs**, **Grátis primeiro** tenta antes as chaves que você marcou como **plano grátis** (só Azure Speech e Google Text-to-Speech têm essa opção). Chave sem marcar conta como paga. Em **Manual** vale só a ordem das setas. A voz escolhida num padrão de vídeo não muda.\n\n## Teto do mês\n\n- Cada conta tem um **teto mensal** de gasto com IA (padrão de US$ 5). Só o administrador da plataforma muda.\n- Antes de uma geração paga aparece o custo estimado; acima de um valor pequeno, você confirma.\n- Bateu o teto, as gerações com IA param até o mês virar.\n\n## Onde ver o gasto\n\n**Hub de IA**, aba **Uso e custos**: cada chamada com serviço, modelo, custo em dólar e em real (cotação do dia).\n\n> O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.\n\n## Outras integrações\n\n- [YouTube](artigo:youtube) e [Pexels](artigo:pexels).\n- Instagram: [Token do Instagram](artigo:token-instagram). Anúncios: [Token da Meta para Tráfego](artigo:token-meta-ads)."
+    "body": "# Chaves de IA e teto de gasto\n\nAs chaves ficam no **Hub de IA**, no menu principal, e valem para **todos os projetos** da conta. Em cada chave você escolhe quais redes podem usar:\n\n- **Texto**: temas e roteiros do Estúdio; etapas do YouTube, da nota do nicho ao briefing da thumbnail.\n- **Voz**: narração do Reel e do Reel com cenas.\n- **Imagem**: fundo das cenas do Reel.\n- **Vídeo**: cenas do Reel com vídeo de IA.\n\nSem chave nenhuma o Estúdio já funciona: você escreve o roteiro e o sistema faz a arte e o vídeo. A IA entra para **escrever roteiros**, **narrar** (Reel comum) e **gerar imagem ou vídeo**.\n\n## Cadastrar uma chave\n\n1. No menu, clique em **Hub de IA** e fique na aba **Chaves de IA**.\n2. Escolha o serviço, cole a chave e marque para que ela serve (texto, voz, imagem, vídeo).\n3. Clique em **Testar**.\n\n**O que você deve ver:** \"Chave funcionando\". A chave fica guardada criptografada e não volta para a tela.\n\nSe tiver mais de uma chave para a mesma finalidade, a ordem define quem tenta primeiro; se uma falhar, a próxima liberada para a mesma rede tenta.\n\n## Quem pode usar cada chave\n\n1. Na chave, clique em **Editar**.\n2. Em **Quem pode usar**, deixe **Todas as áreas** ou marque **Só estas** e escolha: YouTube, Instagram, TikTok, Facebook, X ou Sem rede definida.\n3. Clique em **Salvar**.\n\n- Vale a **rede para onde o conteúdo vai**, não a tela aberta. No Estúdio você escolhe em **Para quais redes**; o módulo YouTube conta sempre como YouTube.\n- Post para duas redes só usa chave liberada para **as duas**.\n- Se a chave falhar ou bater o limite, o sistema nunca usa uma chave de outra rede: ele avisa.\n\n## Limites em reais\n\n- **Por IA**: campo **Limite por mês (R$)** dentro da chave.\n- **Por rede**: quadro **Limite por rede**, na mesma aba.\n- Vazio quer dizer sem limite. O valor é **estimado** pela tabela de preços, e o sistema confere antes de gerar.\n- Post para duas redes conta inteiro no limite das duas.\n- Em **80%** e em **100%** aparece um aviso no Hub e no menu.\n\n## Grátis primeiro\n\nDá para marcar **plano grátis** na voz (Azure Speech e Google Text-to-Speech) e no texto (Google, Groq, OpenRouter e NVIDIA). No texto, o custo fica **R$ 0**, não conta nos limites e não pede confirmação; o uso continua aparecendo.\n\n> Se o projeto tiver **cobrança ativada** no site do provedor, ele cobra mesmo assim, e o ContentHub não vê. Na chave do Google, só o texto é grátis: imagem, voz e vídeo continuam pagos.\n\nPasso a passo de cada um: [Google Gemini](artigo:chave-google-gemini), [Groq](artigo:chave-groq), [OpenRouter](artigo:chave-openrouter) e [NVIDIA, só para teste](artigo:chave-nvidia).\n\nEm **Ordem das IAs**, **Grátis primeiro** tenta antes as chaves que você marcou como **plano grátis**. Chave sem marcar conta como paga. Em **Manual** vale só a ordem das setas. A voz escolhida num padrão de vídeo não muda.\n\n## Teto do mês\n\n- Cada conta tem um **teto mensal** de gasto com IA (padrão de US$ 5). Só o administrador da plataforma muda.\n- Antes de uma geração paga aparece o custo estimado; acima de um valor pequeno, você confirma.\n- Bateu o teto, as gerações com IA param até o mês virar.\n\n## Consumo de cada API\n\nEm cada chave da lista aparecem os pedidos e o consumo de **hoje** e do **mês**, as falhas e o custo em reais.\n\n- A **barra** só aparece quando existe um limite conhecido: lido no Groq, OpenRouter ou ElevenLabs (com a hora da leitura), ou a cota de voz cadastrada na chave. Em 80% e 100% o Hub e o menu avisam.\n- Google (texto) e NVIDIA não informam a cota: aparece só o que o ContentHub contou, com link para o painel oficial.\n- Uso da mesma chave **fora do ContentHub** não entra na nossa contagem.\n- \"Hoje\" segue a virada da cota do provedor quando ela é conhecida; a tela mostra quando começou.\n\n## Onde ver o gasto\n\n**Hub de IA**, aba **Uso e custos**: consumo por API, por rede e por dia, e cada chamada com serviço, modelo e custo (cotação do dia).\n\n> O **Reel com cenas** usa por padrão uma voz neural gratuita. Com chave do **Azure Speech** ou do **Google Cloud Text-to-Speech**, as vozes deles aparecem em **Estúdio › Vozes**; o uso fica na cota grátis de cada um (o sistema avisa em 80% e volta para a voz gratuita em 100%). Só o roteiro escrito pela IA é cobrado, se você usar.\n\n## Outras integrações\n\n- [YouTube](artigo:youtube) e [Pexels](artigo:pexels).\n- Instagram: [Token do Instagram](artigo:token-instagram). Anúncios: [Token da Meta para Tráfego](artigo:token-meta-ads)."
   },
   {
     "id": "estudio",
@@ -610,6 +617,67 @@ export const ARTICLES: Article[] = [
     "body": "# YouTube: ligar o seu canal\n\nSó o **dono da conta** conecta. Cada projeto tem um canal. A sua senha só é digitada no site do Google: o ContentHub nunca pede nem vê a sua senha.\n\n## Conectar\n\n1. No menu, clique em **YouTube**, escolha o projeto e abra a aba **Canal conectado**.\n2. Marque o aceite e clique em **Conectar com Google**.\n3. No Google, entre com o e-mail que você usa para cuidar do canal.\n4. Se aparecer uma lista de canais, escolha o certo. Canal de marca aparece com o nome da marca.\n5. Se aparecer o aviso de app não verificado, clique em **Avançado** e em **Acessar ContentHub**. Só continue se você começou pela tela do ContentHub.\n6. Marque as três permissões e clique em **Continuar**.\n7. De volta ao ContentHub, confira nome e foto e clique em **Sim, ligar este canal**.\n\n**O que você deve ver:** o nome do canal com o selo **Conectado** e os números.\n\n> Se a tela disser **ainda não disponível**, a ligação não foi liberada para a sua conta. Fale com o suporte.\n\n## Números\n\nInscritos, visualizações e vídeos públicos; nos últimos 28 dias, tempo assistido, retenção e inscritos ganhos; e a lista dos últimos vídeos. Use **Atualizar números** (uma vez a cada 10 minutos). O CTR da thumbnail fica no YouTube Studio.\n\n## Enviar um vídeo\n\n1. Em **Calendário e vídeos**, abra um cartão **Pronto** e clique na aba **Enviar ao YouTube**.\n2. Escolha o arquivo da biblioteca ou clique em **Enviar arquivo** (MP4 ou MOV até 1 GB).\n3. Confira título, descrição e tags.\n4. Responda se o vídeo é feito para crianças e se tem conteúdo alterado ou sintético.\n5. Confirme e clique em **Enviar como privado**.\n\nO vídeo sobe **privado**: só você vê. O ContentHub não publica nem agenda. Para publicar, abra o vídeo no YouTube Studio e mude a visibilidade. Pode fechar a tela: o envio continua e, se a conexão cair, retoma de onde parou.\n\n> Canal sem telefone confirmado no YouTube só aceita vídeos de até 15 minutos. [Confirmar a conta](https://support.google.com/youtube/answer/171664)\n\n## Trocar ou desconectar\n\n- **Trocar de canal**: clique em **Desconectar**, depois em **Conectar com Google** e escolha o outro.\n- **Desconectar aqui**: o acesso acaba no Google e os dados do canal são apagados do ContentHub. Os vídeos continuam no YouTube.\n- **Desconectar no Google**: abra myaccount.google.com/permissions, escolha ContentHub e remova o acesso.\n\n## Se algo der errado\n\n- **Escolhi o canal errado**: na confirmação, clique em **Não é este**. Se já ligou, desconecte e conecte de novo.\n- **Não tenho canal**: crie em youtube.com/create_channel com a sua conta Google e volte.\n- **Meu canal não aparece**: entre com outro e-mail. Canal de marca só aparece para dono ou administrador dele.\n- **Conexão caída**: clique em **Reconectar com Google**."
   },
   {
+    "id": "chave-google-gemini",
+    "title": "Chave grátis do Google Gemini",
+    "summary": "Como pegar a chave de texto do Google no plano grátis e cadastrar.",
+    "order": 34,
+    "admin": false,
+    "tags": [
+      "gemini",
+      "google",
+      "ai studio",
+      "grátis",
+      "chave",
+      "texto"
+    ],
+    "body": "# Chave grátis do Google Gemini\n\nO Google tem um plano grátis para os modelos de texto do Gemini. Uso profissional é permitido no Brasil. No plano grátis, o Google **usa os textos para melhorar os produtos dele** e pessoas podem ler: não envie dado pessoal nem confidencial.\n\n## 1. Pegue a chave\n\n:::fora Google AI Studio\nlink: https://aistudio.google.com/api-keys\ncaminho: Entre com a sua conta Google > Clique em **Create API key** > Dê um nome e escolha um projeto **sem cobrança** (Free tier) > Copie a chave\ncopie: a chave (ela costuma aparecer uma vez só)\ncole: Hub de IA › Chaves de IA › Adicionar chave › Chave da API\ndesenho: chave-google-gemini\n:::\n\nOs nomes dos botões podem mudar no site deles.\n\n## 2. Cadastre no ContentHub\n\n1. No menu, abra **Hub de IA** e clique em **Adicionar chave**.\n2. Em **Provedor**, escolha **Google** e cole a chave.\n3. Marque só **Texto**, deixe o modelo **Gemini 3.5 Flash-Lite** e marque **Esta chave é do plano grátis**.\n4. Clique em **Salvar** e depois em **Testar**.\n\n**O que você deve ver:** a chave na lista, com \"ok\" e \"plano grátis\".\n\n> Se você ligar a cobrança (billing) nesse projeto, o Google passa a cobrar e o ContentHub não vê. Use um projeto separado para o grátis.\n\nA cota do dia vira à meia-noite do Pacífico. O Google não informa quanto falta por aqui: veja no [painel oficial](https://aistudio.google.com/rate-limit).\n\nFonte oficial: [Termos da API do Gemini](https://ai.google.dev/gemini-api/terms) e [preços](https://aistudio.google.com/docs/pricing), lidos em 06/12/2026."
+  },
+  {
+    "id": "chave-groq",
+    "title": "Chave grátis do Groq",
+    "summary": "Como pegar a chave do Groq, o que cabe no plano grátis e como cadastrar.",
+    "order": 35,
+    "admin": false,
+    "tags": [
+      "groq",
+      "grátis",
+      "chave",
+      "texto",
+      "gpt-oss"
+    ],
+    "body": "# Chave grátis do Groq\n\nO Groq responde rápido e tem plano grátis sem cartão. Ele **não usa os textos para treinar** modelos, e os termos são para empresas e desenvolvedores.\n\n## 1. Pegue a chave\n\n:::fora Groq\nlink: https://console.groq.com/keys\ncaminho: Entre ou crie a conta > Clique em **Create API Key** > Dê um nome, como ContentHub > Copie a chave\ncopie: a chave (ela costuma aparecer uma vez só)\ncole: Hub de IA › Chaves de IA › Adicionar chave › Chave da API\ndesenho: chave-groq\n:::\n\nOs nomes dos botões podem mudar no site deles.\n\n## 2. Cadastre no ContentHub\n\n1. No menu, abra **Hub de IA** e clique em **Adicionar chave**.\n2. Em **Provedor**, escolha **Groq** e cole a chave.\n3. Deixe o modelo **GPT-OSS 120B** e marque **Esta chave é do plano grátis**.\n4. Clique em **Salvar** e depois em **Testar**.\n\n**O que você deve ver:** a chave na lista, com \"ok\" e \"plano grátis\". Depois do primeiro roteiro aparece a barra de pedidos do dia.\n\n## O que cabe no grátis\n\nSão 8 mil tokens por minuto e mil pedidos por dia em cada modelo. Posts e roteiros curtos cabem. **Roteiro longo do YouTube não cabe**: o ContentHub nem manda e passa para a próxima chave liberada. Deixe outra chave de texto cadastrada, como a do [Google](artigo:chave-google-gemini). Os modelos do Groq não leem imagem.\n\nFonte oficial: [Contrato de serviços](https://console.groq.com/docs/legal/services-agreement) e [limites](https://console.groq.com/docs/rate-limits), lidos em 06/12/2026."
+  },
+  {
+    "id": "chave-openrouter",
+    "title": "Chave grátis do OpenRouter",
+    "summary": "Como pegar a chave do OpenRouter e usar só os modelos grátis.",
+    "order": 36,
+    "admin": false,
+    "tags": [
+      "openrouter",
+      "grátis",
+      "chave",
+      "texto",
+      "gemma"
+    ],
+    "body": "# Chave grátis do OpenRouter\n\nO OpenRouter dá acesso a modelos de várias empresas. No ContentHub, a opção grátis usa só modelos marcados como **free** por eles. Uso comercial é permitido, mas o próprio OpenRouter avisa que modelo grátis costuma não servir para produção. Quem hospeda o modelo **pode guardar ou treinar com os textos**: não envie dado pessoal.\n\n## 1. Pegue a chave\n\n:::fora OpenRouter\nlink: https://openrouter.ai/settings/keys\ncaminho: Entre ou crie a conta > Clique em **Create Key** > Dê um nome, como ContentHub > Copie a chave\ncopie: a chave (ela costuma aparecer uma vez só)\ncole: Hub de IA › Chaves de IA › Adicionar chave › Chave da API\ndesenho: chave-openrouter\n:::\n\nOs nomes dos botões podem mudar no site deles.\n\n## 2. Cadastre no ContentHub\n\n1. No menu, abra **Hub de IA** e clique em **Adicionar chave**.\n2. Em **Provedor**, escolha **OpenRouter** e cole a chave.\n3. Deixe o modelo **Gemma 4 31B** e marque **Esta chave é do plano grátis**.\n4. Clique em **Salvar** e depois em **Testar**.\n\n**O que você deve ver:** \"Chave aceita\" e quantos pedidos grátis você já usou hoje.\n\n## Limites e erros comuns\n\n- São 50 pedidos grátis por dia e 20 por minuto. O dia vira às 21h de Brasília.\n- **\"Modelos grátis bloqueados na privacidade\"**: em [Privacy](https://openrouter.ai/settings/privacy), no site deles, permita os modelos grátis.\n- Conta com saldo negativo é recusada até nos modelos grátis.\n\nFonte oficial: [Termos](https://openrouter.ai/terms) e [perguntas frequentes](https://openrouter.ai/docs/faq), lidos em 06/12/2026."
+  },
+  {
+    "id": "chave-nvidia",
+    "title": "Chave da NVIDIA (só para teste)",
+    "summary": "Como pegar a chave da NVIDIA e por que ela não serve para conteúdo publicado.",
+    "order": 37,
+    "admin": false,
+    "tags": [
+      "nvidia",
+      "teste",
+      "chave",
+      "texto",
+      "nemotron"
+    ],
+    "body": "# Chave da NVIDIA (só para teste)\n\n> **Só para teste.** Os termos da NVIDIA dizem que este acesso é para teste interno e avaliação, \"not in production\", e isso vale também para os textos gerados. Não publique o que sair desta chave sem ter uma assinatura da NVIDIA.\n\nA NVIDIA também usa os textos para melhorar os modelos dela: não envie dado pessoal nem confidencial.\n\n## 1. Pegue a chave\n\n:::fora NVIDIA\nlink: https://build.nvidia.com/\ncaminho: Entre ou crie a conta > No menu da conta, abra **API Keys** e clique em **Generate API Key** > Dê um nome, como ContentHub > Copie a chave\ncopie: a chave (ela costuma aparecer uma vez só)\ncole: Hub de IA › Chaves de IA › Adicionar chave › Chave da API\ndesenho: chave-nvidia\n:::\n\nOs nomes dos botões podem mudar no site deles.\n\n## 2. Cadastre no ContentHub\n\n1. No menu, abra **Hub de IA** e clique em **Adicionar chave**.\n2. Em **Provedor**, escolha **NVIDIA** e cole a chave.\n3. Deixe o modelo **Nemotron 3 Ultra** e marque **Esta chave é do plano grátis**. Em **Quem pode usar**, deixe **Só estas** com **Sem rede definida**, como já vem: assim ela não entra no conteúdo das suas redes.\n4. Clique em **Salvar**. Não há teste gratuito documentado: a chave é conferida no primeiro roteiro.\n\n**O que você deve ver:** a chave na lista, com \"plano grátis\".\n\nA NVIDIA não informa a cota: o Hub mostra só o que o ContentHub contou.\n\nFonte oficial: [API Trial Terms of Service](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf), lido em 06/12/2026."
+  },
+  {
     "id": "admin-clientes",
     "title": "Admin: clientes, convites e chaves",
     "summary": "Criar cliente, convidar o dono, entrar como cliente e ligar ou desligar recursos.",
@@ -803,7 +871,7 @@ export const SCREENS: Screen[] = [
     "steps": [
       "**Hub de IA**: vale para todos os projetos; em cada chave você escolhe quais redes podem usar e o limite em reais.",
       "**Chaves de IA**: as chaves da sua conta (texto, voz, imagem e vídeo).",
-      "**Adicionar chave**: escolha o provedor e cole a chave. Ela fica guardada criptografada."
+      "**Adicionar chave**: na lista, cada chave mostra os pedidos e o custo de hoje e do mês. Para uma nova, escolha o provedor e cole a chave. Ela fica guardada criptografada."
     ]
   },
   {
@@ -818,7 +886,7 @@ export const SCREENS: Screen[] = [
     "width": 1280,
     "height": 800,
     "steps": [
-      "**Uso e custos**: o gasto por provedor e por tipo, e quanto falta para cada limite.",
+      "**Uso e custos**: o consumo por API, por rede e por dia, e quanto falta para cada limite.",
       "**Período**: este mês, mês passado ou datas suas."
     ]
   },

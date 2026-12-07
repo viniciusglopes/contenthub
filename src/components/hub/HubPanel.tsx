@@ -8,6 +8,8 @@ import { send } from "@/components/http";
 import { Card, Notice } from "@/components/studio/shared";
 import { AI_USES, type HubTab, hasAi, isHubTab } from "@/lib/hub-ia";
 import { PURPOSES } from "@/lib/studio/catalog";
+import type { KeyUse } from "@/lib/studio/consumo-spec";
+import { QuotaAlerts } from "./Consumo";
 import KeysTab, { type OrgState } from "./KeysTab";
 import { LimitAlerts } from "./Limits";
 import UsageTab from "./UsageTab";
@@ -22,6 +24,7 @@ const TABS = [
 export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
   const [tab, setTabState] = useState<HubTab>("chaves");
   const [st, setSt] = useState<OrgState | null>(null);
+  const [houseUse, setHouseUse] = useState<Record<string, KeyUse> | null>(null);
   const [error, setError] = useState("");
   const [addText, setAddText] = useState(0); // cada clique no aviso abre o cadastro da chave de texto
 
@@ -42,7 +45,11 @@ export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
     window.history.replaceState(null, "", url);
     load();
   }
-  useEffect(() => { load(); }, [load]);
+  // abre com o que já está contado; a consulta (gratuita) aos provedores vem depois e não trava a tela
+  useEffect(() => {
+    load();
+    send<{ house: Record<string, KeyUse> | null }>("GET", "/api/estudio/consumo").then((r) => { if (r.ok) { setHouseUse(r.data!.house); load(); } });
+  }, [load]);
 
   return (
     <div className="flex-1 overflow-auto p-3 md:p-6" data-testid="hub-ia">
@@ -60,6 +67,7 @@ export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
         </Card>
 
         {st && <LimitAlerts limits={st.limits} />}
+        {st && <QuotaAlerts quotas={st.quotas} />}
 
         {st && !hasAi(st, "texto") && (
           <div data-testid="sem-chave-texto">
@@ -80,7 +88,7 @@ export default function HubPanel({ isAdmin }: { isAdmin: boolean }) {
           ))}
         </nav>
 
-        {tab === "chaves" && <KeysTab isAdmin={isAdmin} st={st} error={error} load={load} addText={addText} />}
+        {tab === "chaves" && <KeysTab isAdmin={isAdmin} st={st} error={error} load={load} addText={addText} houseUse={houseUse} />}
         {tab === "uso" && <UsageTab limits={st?.limits || []} />}
       </div>
     </div>

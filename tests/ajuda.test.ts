@@ -55,7 +55,7 @@ describe("conteúdo", () => {
       expect(a.body.includes("—"), a.id).toBe(false);
       for (const [, href] of a.body.matchAll(/\]\(([^)\s]+)\)/g)) {
         if (href.startsWith("artigo:")) expect(ids.has(href.slice(7)), `${a.id} -> ${href}`).toBe(true);
-        else expect(href, a.id).toMatch(/^https:\/\/(www\.)?(facebook\.com|developers\.facebook\.com|developers\.google\.com|support\.google\.com|console\.cloud\.google\.com|developers\.tiktok\.com|pexels\.com)\//);
+        else expect(href, a.id).toMatch(/^https:\/\/(www\.)?(aistudio\.google\.com|ai\.google\.dev|console\.groq\.com|openrouter\.ai|build\.nvidia\.com|assets\.ngc\.nvidia\.com|facebook\.com|developers\.facebook\.com|developers\.google\.com|support\.google\.com|console\.cloud\.google\.com|developers\.tiktok\.com|pexels\.com)\//);
       }
     }
   });
@@ -88,7 +88,7 @@ describe("popup: print de cada tela e passos de fora", () => {
       for (const m of a.body.matchAll(/^:::fora (.+)\n([\s\S]*?)\n:::$/gm)) {
         n++;
         const f = Object.fromEntries(m[2].split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
-        expect(f.link, `${a.id}: ${m[1]}`).toMatch(/^https:\/\/(www\.)?(facebook\.com|developers\.facebook\.com|business\.facebook\.com|instagram\.com|console\.cloud\.google\.com|pexels\.com|app\.hotmart\.com|dashboard\.kiwify\.com\.br)\//);
+        expect(f.link, `${a.id}: ${m[1]}`).toMatch(/^https:\/\/(www\.)?(aistudio\.google\.com|ai\.google\.dev|console\.groq\.com|openrouter\.ai|build\.nvidia\.com|assets\.ngc\.nvidia\.com|facebook\.com|developers\.facebook\.com|business\.facebook\.com|instagram\.com|console\.cloud\.google\.com|pexels\.com|app\.hotmart\.com|dashboard\.kiwify\.com\.br)\//);
         const parts = f.caminho.split(/\s+>\s+/);
         expect(parts.length, `${a.id}: ${m[1]}`).toBeGreaterThan(1);
         expect(f.desenho, `${a.id}: ${m[1]} sem desenho`).toBeTruthy();

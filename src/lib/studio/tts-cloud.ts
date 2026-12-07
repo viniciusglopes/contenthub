@@ -39,6 +39,6 @@ export async function cloudForJob(org: Org, provider: CloudProvider, areas: read
 }
 
 /** Registra os caracteres narrados (custo zero dentro da cota grátis), por provedor. */
-export async function recordCloudChars(org: Org, cred: Cred, chars: number, ok: boolean, extra: { what: string; areas: readonly Area[]; job?: unknown; project?: unknown; error?: string; ms?: number }) {
-  await recordUsage(org, { purpose: "voz", service: cred.service, model: cred.model, what: extra.what, units: chars, unit: "caracteres", costUsd: 0, ok, error: extra.error, ms: extra.ms, house: cred.house, areas: [...extra.areas], job: extra.job, project: extra.project });
+export async function recordCloudChars(org: Org, cred: Cred, chars: number, ok: boolean, extra: { calls?: number; what: string; areas: readonly Area[]; job?: unknown; project?: unknown; error?: string; ms?: number }) {
+  await recordUsage(org, { purpose: "voz", service: cred.service, model: cred.model, what: extra.what, units: chars, unit: "caracteres", costUsd: 0, calls: extra.calls, ok, error: extra.error, ms: extra.ms, house: cred.house, areas: [...extra.areas], job: extra.job, project: extra.project });
 }
