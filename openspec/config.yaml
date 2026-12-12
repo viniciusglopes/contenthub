@@ -1,0 +1,30 @@
+schema: spec-driven
+
+context: |
+  Língua: toda a documentação OpenSpec deste repositório é escrita em português (Brasil).
+
+  Propósito: ContentHub é uma plataforma white label de conteúdo e marketing para vários
+  clientes (organizações). Reúne calendário e aprovação de posts com publicação agendada no
+  Instagram, painel e relatório de métricas do Instagram, comentários, Estúdio de criação
+  (carrossel, reel, reel com cenas, padrões, kit de marca, vozes e narração), Hub de IA (chaves,
+  limites e consumo), YouTube (planejamento, canal conectado e envio privado), Tráfego (anúncios
+  da Meta), Concorrentes e Ofertas, Automações do direct, Contatos, CRM (funis, leads, tarefas,
+  entradas, Lead Ads, relatórios), Rastreamento (script do site, vendas Hotmart/Kiwify, API de
+  Conversões) e uma central de Ajuda.
+
+  Stack: Next.js 16 (App Router, rotas em src/app/api), React 19, TypeScript, Tailwind 4,
+  MongoDB via Mongoose (modelos em src/models), sharp para imagem, ffmpeg e scripts Python em
+  estudio/ para renderização, Vitest (tests/). Deploy em Docker (Dockerfile) na VPS via Coolify.
+
+  Papéis: administrador da plataforma (vê todos os clientes, cria clientes, liga chaves por
+  cliente, pode "entrar como"); dono da organização (equipe, marca, aprova posts); membro
+  (cria e pede aprovação). Sem cadastro aberto: entrada por convite.
+
+  Cuidados:
+  - Isolamento por organização em duas camadas: toda rota nasce de route() (src/lib/api.ts)
+    e os modelos recusam consulta sem organização (src/lib/tenant.ts).
+  - Ações externas (publicar, responder comentário, mexer em anúncio, automações, Lead Ads,
+    rastreamento, CAPI) ficam atrás de chave geral por variável de ambiente E chave do cliente.
+  - Segredos de clientes são cifrados (AES-256-GCM, CONTENTHUB_ENC_KEY). Nunca documentar
+    valores de variáveis, tokens ou dados pessoais; citar só o nome da variável.
+  - Rotinas (cron) autenticam com CRON_TOKEN.
