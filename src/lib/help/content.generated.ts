@@ -678,6 +678,24 @@ export const ARTICLES: Article[] = [
     "body": "# Chave da NVIDIA (só para teste)\n\n> **Só para teste.** Os termos da NVIDIA dizem que este acesso é para teste interno e avaliação, \"not in production\", e isso vale também para os textos gerados. Não publique o que sair desta chave sem ter uma assinatura da NVIDIA.\n\nA NVIDIA também usa os textos para melhorar os modelos dela: não envie dado pessoal nem confidencial.\n\n## 1. Pegue a chave\n\n:::fora NVIDIA\nlink: https://build.nvidia.com/\ncaminho: Entre ou crie a conta > No menu da conta, abra **API Keys** e clique em **Generate API Key** > Dê um nome, como ContentHub > Copie a chave\ncopie: a chave (ela costuma aparecer uma vez só)\ncole: Hub de IA › Chaves de IA › Adicionar chave › Chave da API\ndesenho: chave-nvidia\n:::\n\nOs nomes dos botões podem mudar no site deles.\n\n## 2. Cadastre no ContentHub\n\n1. No menu, abra **Hub de IA** e clique em **Adicionar chave**.\n2. Em **Provedor**, escolha **NVIDIA** e cole a chave.\n3. Deixe o modelo **Nemotron 3 Ultra** e marque **Esta chave é do plano grátis**. Em **Quem pode usar**, deixe **Só estas** com **Sem rede definida**, como já vem: assim ela não entra no conteúdo das suas redes.\n4. Clique em **Salvar**. Não há teste gratuito documentado: a chave é conferida no primeiro roteiro.\n\n**O que você deve ver:** a chave na lista, com \"plano grátis\".\n\nA NVIDIA não informa a cota: o Hub mostra só o que o ContentHub contou.\n\nFonte oficial: [API Trial Terms of Service](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf), lido em 06/12/2026."
   },
   {
+    "id": "radar-de-virais",
+    "title": "Radar de Virais",
+    "summary": "Achar o que estourou no seu assunto, comparado com o tamanho do canal, e virar roteiro original.",
+    "order": 38,
+    "admin": false,
+    "tags": [
+      "radar",
+      "viral",
+      "tendência",
+      "tiktok",
+      "instagram",
+      "youtube",
+      "monid",
+      "roteiro"
+    ],
+    "body": "# Radar de Virais\n\nO radar procura os vídeos mais vistos de cada tema e mostra quantas vezes eles passaram do tamanho do canal. Um vídeo com muitas views num canal pequeno indica que o **formato** puxou, não a fama.\n\n## Começar\n\n1. No menu, clique em **Radar de Virais** e escolha o projeto.\n2. Clique numa sugestão ou em **Novo tema**: nome, termo de busca, idioma e país.\n3. Escolha o tema e clique em **Varrer agora**. Dá para repetir a cada 30 minutos.\n\n## Ler o ranking\n\n- **Views por inscrito**: 100× quer dizer cem views para cada inscrito do canal.\n- **n/d**: a fonte não informou os inscritos. O radar não inventa esse número. No Instagram isso é o comum.\n- **Views por dia**: média desde a publicação até a última leitura.\n- **Mínimo de views**: tira os vídeos pequenos, em que a conta por inscrito engana.\n\n## Usar a ideia\n\n1. **Por que funcionou**: uma hipótese da IA, só com título, legenda, duração e números. Ela não viu o vídeo: abra o original e confira.\n2. **Virar roteiro**: um roteiro novo, de 30 a 60 segundos, que aproveita só o formato. Confira os trechos marcados com **[CONFERIR]**.\n3. **Criar rascunho no calendário**: o roteiro vira um post em rascunho, que segue a aprovação de sempre.\n\nOs dois usam a chave de **Texto** do Hub de IA. Veja [Chaves de IA](artigo:chaves-e-integracoes).\n\n## De onde vêm os dados\n\n- **YouTube**: pela API oficial, com a chave do YouTube. Traz vídeos dos últimos 14 dias.\n- **TikTok e Instagram**: pela Monid, um serviço pago que **não é fonte oficial** das redes e pode falhar ou parar. Cadastre a chave em Configurações, aba APIs, serviço **Monid**. Sem ela, o YouTube continua funcionando.\n- O gasto da Monid tem um teto por mês, mostrado na tela. Ao chegar nele, as buscas param até o mês virar.\n\n> **O radar mostra quem deu certo.** Muita gente usa o mesmo formato e não estoura. Trate como ideia para testar, não como garantia."
+  },
+  {
     "id": "admin-clientes",
     "title": "Admin: clientes, convites e chaves",
     "summary": "Criar cliente, convidar o dono, entrar como cliente e ligar ou desligar recursos.",
@@ -1162,6 +1180,25 @@ export const SCREENS: Screen[] = [
       "**Aceite**: leia e marque para liberar o botão.",
       "**Conectar com Google**: abre o site do Google. A senha só é digitada lá.",
       "**Passo a passo**: cada tela que aparece e o que clicar. Depois de ligar, fica em Como funciona."
+    ]
+  },
+  {
+    "id": "radar",
+    "area": "radar",
+    "title": "Radar de Virais",
+    "summary": "O que estourou em cada tema, comparado com o tamanho do canal.",
+    "article": "radar-de-virais",
+    "order": 29,
+    "admin": false,
+    "image": "/ajuda/telas/radar.webp",
+    "width": 1280,
+    "height": 800,
+    "steps": [
+      "**Tema**: o assunto do ranking. Edite em Temas.",
+      "**Varrer agora**: busca nas três redes. O estado de cada uma aparece embaixo.",
+      "**Filtros**: rede, período, mínimo de views e ordem.",
+      "**Por que funcionou**: hipótese da IA, só com os dados públicos.",
+      "**Virar roteiro**: roteiro original que aproveita só o formato."
     ]
   },
   {

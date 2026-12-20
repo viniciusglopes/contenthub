@@ -3,7 +3,7 @@ const BY_VIEW: Record<string, string> = {
   calendar: "calendario-e-aprovacao", list: "calendario-e-aprovacao", aprovacoes: "calendario-e-aprovacao",
   instagram: "instagram", trafego: "trafego", concorrentes: "concorrentes", clientes: "admin-clientes",
   conta: "primeiros-passos", configuracoes: "chaves-e-integracoes", estudio: "estudio", "hub-ia": "chaves-e-integracoes", ajuda: "primeiros-passos",
-  automacoes: "automacoes", contatos: "contatos-e-lgpd", crm: "crm", youtube: "youtube-canal",
+  automacoes: "automacoes", contatos: "contatos-e-lgpd", crm: "crm", youtube: "youtube-canal", radar: "radar-de-virais",
 };
 const BY_CRM_TAB: Record<string, string> = { funil: "crm", lista: "crm", tarefas: "crm", relatorios: "crm-relatorios", entradas: "crm-entradas", funis: "crm", rastreio: "rastreamento-script" };
 const BY_ESTUDIO_TAB: Record<string, string> = { cenas: "reel-com-cenas", padroes: "padroes-de-video", vozes: "vozes", biblioteca: "reel-com-cenas", kit: "estudio" };
@@ -23,7 +23,7 @@ export const LINKED_ARTICLES = [...new Set([...Object.values(BY_VIEW), ...Object
 const SCREEN_BY_VIEW: Record<string, string> = {
   calendar: "calendario", list: "lista", aprovacoes: "aprovacoes", instagram: "instagram", "hub-ia": "hub-ia-chaves", estudio: "estudio-carrossel",
   trafego: "trafego", concorrentes: "concorrentes", automacoes: "automacoes", contatos: "contatos", crm: "crm-funil",
-  ajuda: "ajuda", clientes: "clientes", conta: "conta", configuracoes: "config-redes", projetos: "projetos", youtube: "youtube-ficha",
+  ajuda: "ajuda", clientes: "clientes", conta: "conta", configuracoes: "config-redes", projetos: "projetos", youtube: "youtube-ficha", radar: "radar",
 };
 const SCREEN_BY_TAB: Record<string, Record<string, string>> = {
   instagram: { comentarios: "comentarios" },

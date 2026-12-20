@@ -34,6 +34,7 @@ import {
   KanbanSquare,
   SquarePlay,
   BrainCircuit,
+  Radar,
 } from "lucide-react";
 import AdminPanel from "@/components/admin/AdminPanel";
 import Onboarding from "@/components/Onboarding";
@@ -60,6 +61,7 @@ import AutomationsPanel from "@/components/automacoes/AutomationsPanel";
 import ContactsPanel from "@/components/automacoes/ContactsPanel";
 import CrmPanel from "@/components/crm/CrmPanel";
 import YoutubePanel from "@/components/youtube/YoutubePanel";
+import RadarPanel from "@/components/radar/RadarPanel";
 import { type PostT, STATUS, STATUS_ORDER, flowStatus, stateLine, statusOf } from "@/components/posts/flow";
 
 interface Project {
@@ -74,8 +76,8 @@ interface Project {
 type Post = PostT;
 
 type SocialAccount = PublicAccount;
-type View = "calendar" | "list" | "aprovacoes" | "instagram" | "hub-ia" | "estudio" | "youtube" | "trafego" | "concorrentes" | "automacoes" | "crm" | "contatos" | "clientes" | "conta" | "ajuda";
-const VIEW_TITLE: Record<string, string> = { "hub-ia": "Hub de IA", estudio: "Estúdio", youtube: "YouTube", trafego: "Tráfego", concorrentes: "Concorrentes", automacoes: "Automações", crm: "CRM", contatos: "Contatos", instagram: "Instagram", clientes: "Clientes", conta: "Minha conta", aprovacoes: "Aprovações", ajuda: "Ajuda" };
+type View = "calendar" | "list" | "aprovacoes" | "instagram" | "hub-ia" | "estudio" | "youtube" | "radar" | "trafego" | "concorrentes" | "automacoes" | "crm" | "contatos" | "clientes" | "conta" | "ajuda";
+const VIEW_TITLE: Record<string, string> = { "hub-ia": "Hub de IA", estudio: "Estúdio", youtube: "YouTube", radar: "Radar de Virais", trafego: "Tráfego", concorrentes: "Concorrentes", automacoes: "Automações", crm: "CRM", contatos: "Contatos", instagram: "Instagram", clientes: "Clientes", conta: "Minha conta", aprovacoes: "Aprovações", ajuda: "Ajuda" };
 
 const PLATFORM_FIELDS: Record<string, { label: string; fields: { key: string; label: string; secret?: boolean }[] }> = {
   instagram: {
@@ -201,7 +203,7 @@ export default function Home() {
     const p = new URLSearchParams(window.location.search);
     const v = p.get("view");
     if (isOldHubLink(v, p.get("aba"))) { setUrl("view", "hub-ia"); setViewState("hub-ia"); }
-    else if (v === "instagram" || v === "hub-ia" || v === "estudio" || v === "youtube" || v === "trafego" || v === "concorrentes" || v === "automacoes" || v === "crm" || v === "contatos" || v === "list" || v === "clientes" || v === "conta" || v === "aprovacoes" || v === "ajuda") setViewState(v);
+    else if (v === "instagram" || v === "hub-ia" || v === "estudio" || v === "youtube" || v === "radar" || v === "trafego" || v === "concorrentes" || v === "automacoes" || v === "crm" || v === "contatos" || v === "list" || v === "clientes" || v === "conta" || v === "aprovacoes" || v === "ajuda") setViewState(v);
     // Volta do login pelo Instagram: o resultado vem no link e sai dele depois de lido.
     const igOk = p.get("ig_ok");
     const igErro = p.get("ig_erro");
@@ -475,6 +477,12 @@ export default function Home() {
   }
 
   const API_SERVICES: Record<string, { label: string; fields: { key: string; label: string; secret?: boolean }[] }> = {
+    monid: {
+      label: "Monid (TikTok e Instagram no Radar de Virais)",
+      fields: [
+        { key: "apiKey", label: "API Key", secret: true },
+      ],
+    },
     elevenlabs: {
       label: "ElevenLabs (Text-to-Speech)",
       fields: [
@@ -830,6 +838,17 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-0.5">
           <button
+            onClick={() => { setView("radar"); setMenuOpen(false); }}
+            className={`flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${view === "radar" ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800/50"}`}
+            data-testid="menu-radar"
+          >
+            <Radar size={16} />
+            <span>Radar de Virais</span>
+          </button>
+            <MenuHelp label="Radar de Virais" onClick={() => openHelp("radar")} />
+          </div>
+          <div className="flex items-center gap-0.5">
+          <button
             onClick={() => { setView("trafego"); setMenuOpen(false); }}
             className={`flex-1 min-w-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition ${view === "trafego" ? "bg-gray-800 text-white" : "text-gray-400 hover:bg-gray-800/50"}`}
             data-testid="menu-trafego"
@@ -1034,6 +1053,8 @@ export default function Home() {
           />
         ) : view === "youtube" && me ? (
           <YoutubePanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} canManage={me.canManage} />
+        ) : view === "radar" && me ? (
+          <RadarPanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} onOpenPost={openPostById} onDraft={() => refreshPosts()} onOpenKeys={() => { openSettings(); setSettingsTab("apis"); }} />
         ) : view === "trafego" && me ? (
           <TrafficPanel projects={projects} selectedProject={selectedProject} onSelectProject={selectProject} canManage={me.canManage} />
         ) : view === "ajuda" && me ? (

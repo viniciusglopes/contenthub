@@ -137,8 +137,31 @@ Mostrar avião inteiro caindo: vira imagem genérica de acidente, afasta quem te
 [Variações A/B]
 A: janela redonda e quadrada lado a lado com "SÓ UMA SOBROU", testando comparação. B: close extremo só no canto rachado, sem texto, testando mistério puro.`;
 
+// Radar de Virais: respostas de exemplo, genéricas de propósito (servem a qualquer vídeo).
+const RADAR_WHY = {
+  formato: "Comparação direta entre dois caminhos, anunciada já no título.",
+  gancho: "A pessoa quer saber em qual dos dois lados ela está.",
+  motivos: ["Título que se entende sem som nem contexto (dado: título).", "Muito mais views do que inscritos, sinal de que a rede entregou para quem não segue (dado: views por inscrito).", "Vídeo curto, fácil de rever (dado: duração)."],
+  como_aproveitar: "Escolha uma decisão comum do seu público e mostre os dois caminhos lado a lado, com a diferença aparecendo aos poucos.",
+  nao_da_para_saber: ["Se houve impulsionamento pago.", "Quanto tempo as pessoas assistiram."],
+};
+const RADAR_SCRIPT = {
+  titulo: "Dez minutos por dia ou tudo no domingo?",
+  gancho: "Duas pessoas, a mesma meta, um mês.",
+  cenas: [
+    { tempo: "0 a 3 s", visual: "Tela dividida com dois calendários vazios.", narracao: "Duas pessoas querem ler um livro neste mês.", texto_tela: "Quem termina?" },
+    { tempo: "3 a 15 s", visual: "À esquerda, um X por dia. À direita, nada.", narracao: "Uma lê dez minutos toda noite. A outra deixa para o domingo.", texto_tela: "Dia 7" },
+    { tempo: "15 a 30 s", visual: "O lado direito acumula páginas em atraso.", narracao: "No terceiro domingo aparece um compromisso, e a pilha dobra.", texto_tela: "Dia 21" },
+    { tempo: "30 a 40 s", visual: "O lado esquerdo fecha o livro.", narracao: "O livro termina do lado de quem quase não percebeu o esforço.", texto_tela: "10 min x 30 dias = 5 horas" },
+  ],
+  legenda: "Qual dos dois é você esta semana?",
+  hashtags: ["habitos", "leitura", "constancia"],
+};
+
 /** Resposta de exemplo para o pedido (pelo texto do prompt). */
 export function demoAnswer(user: string): string {
+  if (/Levante a HIPÓTESE/.test(user)) return JSON.stringify(RADAR_WHY);
+  if (/Escreva um roteiro ORIGINAL de vídeo vertical/.test(user)) return JSON.stringify(RADAR_SCRIPT);
   if (/Analise este canal do YouTube/.test(user)) return JSON.stringify(COMPETITOR);
   if (/Defina a identidade de marca/.test(user)) return JSON.stringify(IDENTITY);
   if (/pesquisa de palavras-chave/.test(user)) return JSON.stringify(KEYWORDS);

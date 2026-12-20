@@ -82,8 +82,8 @@ function setStep(holder: any, path: string, next: { text: string; data?: any; so
 interface Asked { needsConfirm: true; message: string; estimateUsd: number; estimateBrl: number }
 type AskOut<T> = Asked | { needsConfirm: false; result: T; provider: string };
 
-async function ask<T>(who: Who, project: Types.ObjectId, what: string, prompt: YtPrompt, parse: (raw: string) => T, confirmed: boolean, images: TextImage[] = []): Promise<AskOut<T>> {
-  const areas: Area[] = ["youtube"];
+/** Pedido de texto com teto, confirmação de custo e segunda chance (também usado pelo Radar, com a rede do vídeo). */
+export async function ask<T>(who: Who, project: Types.ObjectId, what: string, prompt: YtPrompt, parse: (raw: string) => T, confirmed: boolean, images: TextImage[] = [], areas: Area[] = ["youtube"]): Promise<AskOut<T>> {
   const units = () => ({ inTokens: tokensOf(prompt.system + prompt.user) + images.length * 1600, outTokens: prompt.maxTokens, pics: images.length });
   const est = await estimateFor(who.org, "texto", areas, units, "ou escreva o texto à mão no campo");
   const budget = await checkBudget(who.org, est.usd, confirmed);

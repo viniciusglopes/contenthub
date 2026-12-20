@@ -153,3 +153,26 @@ export async function fetchTopVideos(ref: string, key: string): Promise<{ channe
     units: ids.length ? 102 : 101,
   };
 }
+
+export interface TrendingVideo { videoId: string; title: string; caption: string; channel: string; subscribers: number | null; views: number; likes: number | null; comments: number | null; seconds: number | null; publishedAt: string; thumbnail: string }
+/**
+ * RADAR: os vídeos mais vistos de uma busca, publicados nos últimos `days` dias, com os inscritos de
+ * cada canal (null = o canal esconde). Custa 100 (search) + 1 (videos) + 1 (channels) da cota grátis.
+ */
+export async function searchTrending(q: string, lang: string, region: string, key: string, now: number, days = 14): Promise<TrendingVideo[]> {
+  const found = await call("search", { part: "id", q, type: "video", order: "viewCount", publishedAfter: new Date(now - days * 86_400_000).toISOString().replace(/\.\d+Z$/, "Z"), regionCode: region, relevanceLanguage: lang, maxResults: "25" }, key);
+  const ids = (found.items || []).map((i: any) => i.id?.videoId).filter(Boolean);
+  if (!ids.length) return [];
+  const vids = await call("videos", { part: "snippet,statistics,contentDetails", id: ids.join(",") }, key);
+  const items: any[] = vids.items || [];
+  const channels = [...new Set(items.map((v) => v.snippet?.channelId).filter(Boolean))];
+  const ch = channels.length ? await call("channels", { part: "statistics", id: channels.join(","), maxResults: "50" }, key) : { items: [] };
+  const subs = new Map<string, number | null>((ch.items || []).map((c: any) => [c.id, c.statistics?.hiddenSubscriberCount === true || c.statistics?.subscriberCount == null ? null : Number(c.statistics.subscriberCount)]));
+  return items.filter((v) => v.statistics?.viewCount != null).map((v) => ({
+    videoId: String(v.id), title: String(v.snippet?.title || "").slice(0, 200), caption: String(v.snippet?.description || "").slice(0, 2000), channel: String(v.snippet?.channelTitle || "").slice(0, 120),
+    subscribers: subs.get(v.snippet?.channelId) ?? null, views: Number(v.statistics.viewCount),
+    likes: v.statistics.likeCount == null ? null : Number(v.statistics.likeCount), comments: v.statistics.commentCount == null ? null : Number(v.statistics.commentCount),
+    seconds: iso8601Seconds(v.contentDetails?.duration) || null, publishedAt: v.snippet?.publishedAt || "",
+    thumbnail: v.snippet?.thumbnails?.medium?.url || v.snippet?.thumbnails?.default?.url || "",
+  }));
+}

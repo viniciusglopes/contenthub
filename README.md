@@ -66,6 +66,8 @@ contas, chaves de API e dados do Instagram pertencem a uma organização e nunca
 | `IG_MOCK` | `1` = modo demonstração (Meta simulada). Nunca em produção |
 | `IG_COMMENT_REPLY_ENABLED` | `true` = chave geral de responder comentário pelo ContentHub (padrão: desligada). Ainda precisa da chave do cliente em Admin › Clientes |
 | `TRAFEGO_WRITE_ENABLED` | `true` = chave geral das ações nos anúncios da Meta (pausar, ativar, orçamento diário, criar anúncio pausado). Padrão: desligada. Ainda precisa da chave do cliente em Admin › Clientes |
+| `RADAR_DIARIO` | `true` = varredura diária do Radar de Virais (a partir das 6h de Brasília, uma vez por dia por tema ligado). Padrão: desligada; o botão "Varrer agora" funciona sem ela |
+| `RADAR_MONID_TETO_USD` | teto mensal de gasto da Monid por conta, em dólar, no Radar de Virais (padrão `1`) |
 | `AUTOMACOES_ENABLED` | `true` = chave geral das automações do direct (webhook guarda eventos, motor roda). Padrão: desligada. Ainda precisa da chave do cliente em Admin › Clientes e de cada automação ligada (que nasce em ensaio) |
 | `IG_WEBHOOK_VERIFY_TOKEN` | texto sorteado (16+ caracteres) que se cola no painel da Meta em "Verify token" do webhook do Instagram |
 | `CRM_LEAD_ADS_ENABLED` | `true` = chave geral dos formulários da Meta (Lead Ads) no CRM: webhook guarda avisos e o laço busca o lead. Padrão: desligada. Ainda precisa da chave do cliente em Admin › Clientes |

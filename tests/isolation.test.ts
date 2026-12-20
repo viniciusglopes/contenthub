@@ -43,6 +43,7 @@ import { CaptureRate, ConsentLog, LeadAdsEvent, LeadAdsPage, LeadCapture, LeadEv
 import { DEFAULT_STAGES } from "@/lib/crm/pure";
 import Organization from "@/models/Organization";
 import { YtChannel, YtVideo } from "@/models/YouTube";
+import { RadarMeter, RadarTheme, RadarVideo } from "@/models/Radar";
 import { YtConnection, YtPending, YtUpload } from "@/models/YtConnection";
 import { CapiLog, Sale, SalesIntegration, TrackEvent, TrackVisitor, TrackingSite } from "@/models/Tracking";
 import { type Call, call, cookieFor, makeOrg, makeUser, setCookieValue, setTestEnv } from "./helpers";
@@ -70,6 +71,7 @@ interface Side {
   offer: any; offerSpare: any; favorite: any;
   ytChannel: any; ytChannelSpare: any; ytVideo: any; ytVideoSpare: any;
   ytConn: any; ytPending: any; ytUpload: any;
+  radarTheme: any; radarThemeSpare: any; radarVideo: any;
 }
 interface World { A: Side; B: Side; admin: any; adminOrg: any; house: any }
 type Req = Omit<Call, "cookie"> & { expect?: number | number[]; cookie?: string };
@@ -664,6 +666,57 @@ const CASES: Record<string, Case> = {
     attack: (t) => ["cancelar", "continuar"].map((acao) => ({ method: "PUT", path: "/api/youtube/envios/x", params: { id: String(t.ytUpload._id) }, body: { acao } })),
     own: (t) => ({ method: "PUT", path: "/api/youtube/envios/x", params: { id: String(t.ytUpload._id) }, body: { acao: "cancelar" } }),
   },
+  // ---- Radar de Virais
+  "GET /api/radar/temas": {
+    access: "org",
+    attack: (t) => [{ path: `/api/radar/temas?project=${t.project._id}` }],
+    own: (t) => ({ path: `/api/radar/temas?project=${t.project._id}` }),
+  },
+  "POST /api/radar/temas": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/radar/temas", body: { project: String(t.project._id), name: "Intruso", query: "intruso", lang: "pt", region: "BR" } }],
+    own: (t) => ({ method: "POST", path: "/api/radar/temas", body: { project: String(t.project._id), name: "Tema novo", query: "tema novo", lang: "pt", region: "BR" }, expect: 201 }),
+  },
+  "PUT /api/radar/temas/[id]": {
+    access: "org",
+    attack: (t) => [{ method: "PUT", path: "/api/radar/temas/x", params: { id: String(t.radarTheme._id) }, body: { name: "Invadido", active: false } }],
+    own: (t) => ({ method: "PUT", path: "/api/radar/temas/x", params: { id: String(t.radarTheme._id) }, body: { name: "Tema renomeado" } }),
+  },
+  "DELETE /api/radar/temas/[id]": {
+    access: "org",
+    attack: (t) => [{ method: "DELETE", path: "/api/radar/temas/x", params: { id: String(t.radarTheme._id) } }],
+    own: (t) => ({ method: "DELETE", path: "/api/radar/temas/x", params: { id: String(t.radarThemeSpare._id) } }),
+  },
+  "POST /api/radar/temas/[id]/varrer": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/radar/temas/x/varrer", params: { id: String(t.radarTheme._id) } }],
+    own: (t) => ({ method: "POST", path: "/api/radar/temas/x/varrer", params: { id: String(t.radarTheme._id) } }),
+  },
+  "GET /api/radar/videos": {
+    access: "org",
+    attack: (t, me) => [
+      { path: `/api/radar/videos?project=${t.project._id}` },
+      { path: `/api/radar/videos?project=${me.project._id}&tema=${t.radarTheme._id}` },
+      { path: `/api/radar/videos?project=${me.project._id}&salvos=1&tema=${t.radarTheme._id}` },
+      { path: `/api/radar/videos?project=${me.project._id}&dias=0&salvos=1`, expect: 200 },
+    ],
+    own: (t) => ({ path: `/api/radar/videos?project=${t.project._id}&tema=${t.radarTheme._id}` }),
+  },
+  "PUT /api/radar/videos/[id]": {
+    access: "org",
+    attack: (t) => [{ method: "PUT", path: "/api/radar/videos/x", params: { id: String(t.radarVideo._id) }, body: { script: "roteiro invadido por outra conta" } }],
+    own: (t) => ({ method: "PUT", path: "/api/radar/videos/x", params: { id: String(t.radarVideo._id) }, body: { script: "Título: Meu roteiro\n\nCena 1\nNarração: texto" } }),
+  },
+  "POST /api/radar/videos/[id]/gerar": {
+    access: "org",
+    attack: (t) => ["porque", "roteiro"].map((etapa) => ({ method: "POST", path: "/api/radar/videos/x/gerar", params: { id: String(t.radarVideo._id) }, body: { etapa } })),
+    own: (t) => ({ method: "POST", path: "/api/radar/videos/x/gerar", params: { id: String(t.radarVideo._id) }, body: { etapa: "desconhecida" }, expect: 400 }),
+  },
+  "POST /api/radar/videos/[id]/rascunho": {
+    access: "org",
+    attack: (t) => [{ method: "POST", path: "/api/radar/videos/x/rascunho", params: { id: String(t.radarVideo._id) } }],
+    own: (t) => ({ method: "POST", path: "/api/radar/videos/x/rascunho", params: { id: String(t.radarVideo._id) }, expect: 201 }),
+  },
   "GET /api/youtube/canais": {
     access: "org",
     attack: (t) => [{ path: `/api/youtube/canais?project=${t.project._id}` }],
@@ -1253,7 +1306,12 @@ async function seedSide(tag: "alfa" | "beta", label: string): Promise<Side> {
   const ytConn = await YtConnection.create({ organization: o, project: project._id, channelId: `UC-conexao-${tag}`, title: `Canal ligado ${label}`, handle: `@ligado${tag}`, status: "caida", refreshToken: encrypt(`renova-yt-${tag}`), downAt: new Date() });
   const ytPending = await YtPending.create({ organization: o, project: project._id, user: owner._id, stage: "confirmar", sessionHash: `sessao-${tag}`, nonceHash: "x", channel: { id: `UC-pendente-${tag}`, title: `Canal pendente ${label}` }, expiresAt: new Date(Date.now() + 3_600_000) });
   const ytUpload = await YtUpload.create({ organization: o, project: project._id, video: ytVideo._id, channelId: `UC-conexao-${tag}`, asset: asset._id, bytes: 10, mime: "video/mp4", title: `Envio secreto ${label}`, madeForKids: false, synthetic: false, sessionUri: encrypt(`sessao-yt-${tag}`) });
-  return { ytConn, ytPending, ytUpload, site, siteSpare, projectFree, integ, integSpare, org, owner, member, project, post: p, account, other, cred, invite, inviteToken: token, asset, assetPath, comment, kit, job, logo, usage, adAccount, adSpare, competitor, competitorSpare, product, scene, template, cenasJob, automation, automationSpare, contact, contactSpare, run, link, pipeline, pipelineSpare, leadSpare, task, taskSpare, capture, captureSpare, page, pageSpare, leadDup, offer, offerSpare, favorite, ytChannel, ytChannelSpare, ytVideo, ytVideoSpare };
+  // Radar: tema, um sobrando (controle do DELETE), vídeo com roteiro e o contador de gasto
+  const radarTheme = await RadarTheme.create({ organization: o, project: project._id, name: `Tema secreto ${label}`, query: `busca-secreta-${tag}` });
+  const radarThemeSpare = await RadarTheme.create({ organization: o, project: project._id, name: `Tema sobrando ${label}`, query: `busca-sobrando-${tag}` });
+  const radarVideo = await RadarVideo.create({ organization: o, project: project._id, theme: radarTheme._id, search: `busca-secreta-${tag}|pt|BR`, network: "youtube", videoId: `viral-${tag}`, url: `https://www.youtube.com/watch?v=viral-${tag}`, title: `Viral secreto ${label}`, views: 10, measuredAt: new Date(), script: { text: `Título: Roteiro do radar ${label}`, at: new Date() } });
+  await RadarMeter.create({ organization: o, key: "monid:2026-01", usd: tag === "beta" ? 0.7777 : 0.1 });
+  return { radarTheme, radarThemeSpare, radarVideo, ytConn, ytPending, ytUpload, site, siteSpare, projectFree, integ, integSpare, org, owner, member, project, post: p, account, other, cred, invite, inviteToken: token, asset, assetPath, comment, kit, job, logo, usage, adAccount, adSpare, competitor, competitorSpare, product, scene, template, cenasJob, automation, automationSpare, contact, contactSpare, run, link, pipeline, pipelineSpare, leadSpare, task, taskSpare, capture, captureSpare, page, pageSpare, leadDup, offer, offerSpare, favorite, ytChannel, ytChannelSpare, ytVideo, ytVideoSpare };
 }
 
 /** Foto do banco inteiro de um cliente (todas as coleções com `organization` + usuários, convites e a própria organização). */
@@ -1288,6 +1346,7 @@ function markers(side: Side): string[] {
     String(side.offer._id), "Oferta secreta Beta", String(side.offerSpare._id), "Oferta sobrando Beta", "nota-beta", String(side.favorite._id),
     String(side.ytChannel._id), "Canal secreto Beta", "nicho-secreto-beta", "Rival secreto Beta", "video-rival-beta", "identidade-secreta-beta", "versao-antiga-beta", String(side.ytChannelSpare._id), "Canal sobrando Beta",
     String(side.ytVideo._id), "Vídeo secreto Beta", "roteiro-secreto-beta", String(side.ytVideoSpare._id), "Vídeo sobrando Beta",
+    String(side.radarTheme._id), "Tema secreto Beta", "busca-secreta-beta", String(side.radarThemeSpare._id), "Tema sobrando Beta", "busca-sobrando-beta", String(side.radarVideo._id), "viral-beta", "Viral secreto Beta", "Roteiro do radar Beta",
     String(side.ytConn._id), "UC-conexao-beta", "Canal ligado Beta", "@ligadobeta", "renova-yt-beta", side.ytConn.refreshToken, String(side.ytPending._id), "UC-pendente-beta", "Canal pendente Beta", String(side.ytUpload._id), "Envio secreto Beta", "sessao-yt-beta", side.ytUpload.sessionUri,
   ];
 }
@@ -1374,7 +1433,7 @@ describe("inventário de rotas", () => {
       await expect(M.deleteMany({}), name).rejects.toBeInstanceOf(TenantScopeError);
       await expect(M.aggregate([{ $group: { _id: null, n: { $sum: 1 } } }]), name).rejects.toBeInstanceOf(TenantScopeError);
     }
-    expect(TENANT_MODELS.sort()).toEqual(["AdAccount", "AdInsightDaily", "AdObject", "AiUsage", "ApiCredential", "Automation", "AutomationCounter", "AutomationEvent", "AutomationLedger", "AutomationRun", "BrandKit", "CapiLog", "CaptureRate", "Competitor", "CompetitorDaily", "CompetitorProduct", "ConsentLog", "Contact", "InstagramAccountDaily", "InstagramComment", "InstagramMedia", "InstagramMediaDaily", "LeadAdsEvent", "LeadAdsPage", "LeadCapture", "LeadEvent", "LeadTask", "MediaAsset", "OfferDaily", "OfferFavorite", "OfferPage", "Pipeline", "Post", "Project", "Sale", "SalesIntegration", "SocialAccount", "StudioJob", "TrackEvent", "TrackVisitor", "TrackedLink", "TrackingSite", "VideoTemplate", "YtChannel", "YtConnection", "YtPending", "YtUpload", "YtVideo"]);
+    expect(TENANT_MODELS.sort()).toEqual(["AdAccount", "AdInsightDaily", "AdObject", "AiUsage", "ApiCredential", "Automation", "AutomationCounter", "AutomationEvent", "AutomationLedger", "AutomationRun", "BrandKit", "CapiLog", "CaptureRate", "Competitor", "CompetitorDaily", "CompetitorProduct", "ConsentLog", "Contact", "InstagramAccountDaily", "InstagramComment", "InstagramMedia", "InstagramMediaDaily", "LeadAdsEvent", "LeadAdsPage", "LeadCapture", "LeadEvent", "LeadTask", "MediaAsset", "OfferDaily", "OfferFavorite", "OfferPage", "Pipeline", "Post", "Project", "RadarMeter", "RadarTheme", "RadarVideo", "Sale", "SalesIntegration", "SocialAccount", "StudioJob", "TrackEvent", "TrackVisitor", "TrackedLink", "TrackingSite", "VideoTemplate", "YtChannel", "YtConnection", "YtPending", "YtUpload", "YtVideo"]);
     // mover um registro para outra organização por update: recusado
     await expect(Post.updateOne({ _id: w.A.post._id, organization: w.A.org._id }, { $set: { organization: w.B.org._id } })).rejects.toBeInstanceOf(TenantScopeError);
     // criar sem organização: recusado pela validação
