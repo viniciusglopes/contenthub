@@ -1,0 +1,41 @@
+schema: spec-driven
+
+context: |
+  Língua: toda a documentação OpenSpec deste repositório é em português do Brasil.
+  As specs descrevem o comportamento REAL do código da branch main, não planos.
+
+  Propósito: ContentHub é uma plataforma white label (multi-cliente) de conteúdo e
+  marketing digital da Vínculo Digital. Cada cliente é uma organização; dentro dela há
+  projetos (marcas/perfis). Reúne: métricas e publicação no Instagram (API oficial),
+  comentários e automações do direct, CRM de leads, rastreamento de site/vendas com API
+  de Conversões da Meta, tráfego pago (Meta Ads), concorrentes e ofertas (Biblioteca de
+  Anúncios), Estúdio de criação (roteiro, carrossel, vídeo com cenas, vozes) com Hub de IA
+  (chaves por provedor, limites em reais), YouTube (ideias, canal conectado pelo Google,
+  envio sempre privado) e central de ajuda.
+
+  Stack: Next.js 16 (App Router, rotas em src/app/api), React 19, TypeScript, Tailwind 4,
+  MongoDB com Mongoose 9, sharp e ffmpeg para mídia, gerador Python em estudio/.
+  Testes com Vitest + mongodb-memory-server e simuladores (tests/meta-fake.ts,
+  tests/google-fake.ts, tests/studio-fake.ts). Deploy em container (Dockerfile) no Coolify.
+
+  Papéis: administrador da plataforma (vê todos os clientes, "entrar como", liga as
+  chaves por cliente), dono da organização (equipe, marca, aprova posts) e membro.
+  Sem cadastro aberto: entrada só por convite.
+
+  Cuidados:
+  - Isolamento: toda rota nasce de route() em src/lib/api.ts e os modelos recusam
+    consulta sem organização (src/lib/tenant.ts); tests/isolation.test.ts prova isso.
+  - Tudo que escreve fora (publicar, responder comentário, automação, ações nos anúncios,
+    Lead Ads, rastreamento, CAPI) nasce desligado: chave geral por variável de ambiente
+    E chave por cliente em Admin > Clientes. A conexão/envio ao YouTube depende só da
+    chave por cliente (youtubeConnectEnabled) e do cliente OAuth cadastrado pelo admin.
+  - Segredos de clientes ficam criptografados (AES-256-GCM, CONTENTHUB_ENC_KEY).
+  - Rotinas (cron) usam Authorization: Bearer com CRON_TOKEN e a rota precisa estar em
+    CRON_PATHS (src/lib/auth.ts), senão o proxy responde 401 antes da rota.
+  - Nunca escrever segredo, valor de variável de ambiente ou dado pessoal real nas specs;
+    citar só o nome da variável.
+
+rules:
+  specs:
+    - Escrever em português, com SHALL/MUST nos requisitos e ao menos um cenário WHEN/THEN.
+    - Descrever o comportamento atual confirmado no código; registrar a data quando acrescentar algo.
