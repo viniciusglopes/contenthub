@@ -1,0 +1,36 @@
+schema: spec-driven
+
+context: |
+  Língua: toda a documentação OpenSpec deste repositório é escrita em português do Brasil.
+  As palavras-chave normativas (SHALL, MUST) ficam em inglês, como exige o formato.
+
+  Propósito: ContentHub é um painel white label de marketing de conteúdo da Vínculo Digital.
+  Cada cliente é uma organização isolada (projetos, posts, contas sociais, chaves de API, dados).
+  Cobre: posts com mídia, aprovação e publicação agendada no Instagram; métricas e comentários
+  do Instagram; automações do direct; CRM de leads; rastreamento de site, vendas (Hotmart/Kiwify)
+  e API de Conversões da Meta; Estúdio de vídeo/carrossel com vozes da nuvem; Hub de IA (chaves,
+  limites e consumo); módulo YouTube (canais, conexão Google, envio privado); Radar de Virais;
+  Tráfego (anúncios da Meta), Concorrentes e Ofertas; Ajuda em popup.
+
+  Stack: Next.js 16 (App Router, rotas em src/app/api), React 19, TypeScript, Tailwind 4,
+  MongoDB com Mongoose 9, sharp e ffmpeg para mídia, scripts Python em estudio/ para render.
+  Testes com Vitest e mongodb-memory-server (tests/), com simuladores da Meta, Google e Estúdio.
+  Deploy em VPS via Coolify (Dockerfile); mídia em volume persistente (MEDIA_DIR).
+
+  Papéis: administrador da plataforma (vê todos os clientes, "entrar como", liga chaves por
+  cliente em Admin › Clientes), dono da organização (equipe, marca, aprova posts) e membro.
+  Sem cadastro aberto: entrada só por convite (7 dias, uso único).
+
+  Cuidados:
+  - Isolamento: toda rota nasce de route() (src/lib/api.ts) e os modelos recusam consulta sem
+    organização (src/lib/tenant.ts); tests/isolation.test.ts percorre as rotas.
+  - Tudo que fala com terceiros nasce desligado: chave geral por variável de ambiente E chave
+    por organização (e às vezes por item, como Automation.active e dryRun).
+  - Rotinas (cron) autenticam com Authorization: Bearer CRON_TOKEN.
+  - Segredos de clientes são criptografados (AES-256-GCM, CONTENTHUB_ENC_KEY).
+  - Na documentação cite só NOMES de variáveis, nunca valores, tokens ou dados pessoais.
+
+rules:
+  specs:
+    - Escrever em português, descrevendo o comportamento atual confirmado no código
+    - Cada requirement com SHALL ou MUST e ao menos um Scenario com WHEN/THEN
