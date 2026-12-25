@@ -359,6 +359,21 @@ describe("prévia e barrar", () => {
     const n = (await call(avisos.GET, { path: "/x", headers: bot() })).data;
     expect(n.problems.map((p: any) => p.code)).toEqual([u.code]);
   });
+  it("com YT_PEDIR_GERENCIAR o Google é pedido com o escopo extra e a tela oferece reconectar até ele vir", async () => {
+    process.env.YT_PEDIR_GERENCIAR = "true";
+    try {
+      const r = await call(conexao.POST, { method: "POST", path: "/x", cookie: A.cookie, body: { project: String(A.project._id), aceite: true } });
+      expect(new URL(r.data.url).searchParams.get("scope")!.split(" ")).toContain(FORCE);
+      await connect();
+      expect((await call(conexao.GET, { path: `/x?project=${A.project._id}`, cookie: A.cookie })).data.connection.extraMissing).toEqual(["gerenciar"]);
+      await connect(A, [...ALL_SCOPES, FORCE]); // reconectar o mesmo canal: atualiza no lugar
+      const c = (await call(conexao.GET, { path: `/x?project=${A.project._id}`, cookie: A.cookie })).data.connection;
+      expect([c.extraMissing, c.status]).toEqual([[], "ativa"]);
+      expect(await YtConnection.countDocuments({ organization: A.org._id })).toBe(1);
+    } finally {
+      delete process.env.YT_PEDIR_GERENCIAR;
+    }
+  });
   it("barrar depois do envio com o escopo: tira o agendamento mandando o status inteiro e confere lendo de volta", async () => {
     const u = await scheduled([...ALL_SCOPES, FORCE]);
     const r = await call(envio.PUT, { method: "PUT", path: "/x", cookie: A.cookie, params: { id: u._id }, body: { acao: "barrar" } });

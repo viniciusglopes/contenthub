@@ -11,7 +11,7 @@ import { btn, primary, when } from "./types";
 
 interface VideoRow { id: string; title: string; publishedAt: string; privacy: string; views: number | null; likes: number | null; comments: number | null; minutes: number | null; avgSeconds: number | null; avgPercent: number | null }
 interface Stats { subscribers: number | null; views: number; videos: number; period: { views: number | null; minutes: number | null; avgSeconds: number | null; avgPercent: number | null; gained: number | null; lost: number | null } | null; list: VideoRow[]; analyticsError: string; partial: boolean }
-interface Conn { status: "ativa" | "caida"; title: string; handle: string; thumb: string; channelId: string; missing: ScopeKey[]; connectedAt: string; connectedBy: string; refreshExpiresAt: string | null; stats: Stats | null; statsAt: string | null }
+interface Conn { status: "ativa" | "caida"; title: string; handle: string; thumb: string; channelId: string; missing: ScopeKey[]; extraMissing?: string[]; connectedAt: string; connectedBy: string; refreshExpiresAt: string | null; stats: Stats | null; statsAt: string | null }
 interface Pending { _id: string; title: string; handle: string; thumb: string; subscribers: number | null; videos: number; missing: ScopeKey[] }
 interface State { available: boolean; connection: Conn | null; pending: Pending | null }
 type Msg = { tone: "ok" | "bad" | "warn" | "info"; text: string } | null;
@@ -155,6 +155,12 @@ export default function ConnectionTab({ project, projectName, canManage, onMsg }
           )}
           {c.status === "ativa" && !p && missing(c.missing)}
           {c.status === "ativa" && !p && c.missing.length > 0 && connectBox("Reconectar com Google")}
+          {c.status === "ativa" && !p && !c.missing.length && (c.extraMissing?.length ?? 0) > 0 && (
+            <div className="space-y-2" data-testid="yt-extra-escopo">
+              <Notice tone="info">Para barrar um vídeo já agendado pela publicação automática, o ContentHub precisa da permissão de gerenciar vídeos. Reconecte com o mesmo canal e marque todas as caixas: nada é desligado.</Notice>
+              {connectBox("Reconectar com Google")}
+            </div>
+          )}
           {c.status === "ativa" && c.refreshExpiresAt && <Notice tone="warn">{`O Google liberou este acesso só até ${when(c.refreshExpiresAt)}. Depois disso será preciso reconectar.`}</Notice>}
           {c.status === "ativa" && c.stats && <Numbers c={c} />}
         </>

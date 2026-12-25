@@ -11,7 +11,7 @@ import Project from "@/models/Project";
 import { YtConnection, YtPending, YtUpload } from "@/models/YtConnection";
 import { type ChannelInfo, GoogleError, type Tokens, endpoints, exchangeCode, friendlyGoogle, myChannel, refreshAccess, revokeToken } from "./api";
 import { assertConnectEnabled, connectEnabled, googleClient, noteProblem, redirectUri, requireClient } from "./client";
-import { missingScopes, requestedScopes } from "./spec";
+import { missingExtra, missingScopes, requestedScopes } from "./spec";
 
 // LIGAR UM CANAL A UM PROJETO. Ida: `state` assinado + registro de uso único preso a conta, projeto,
 // usuário, sessão e navegador (nonce no cookie) + PKCE. Volta: troca o código, lê o canal e ESPERA a
@@ -149,7 +149,7 @@ export const baseStats = (c: ChannelInfo) => ({ subscribers: c.subscribers, view
 // ---------- leitura para a tela ----------
 export function publicConnection(c: any) {
   return {
-    status: c.status, title: c.title, handle: c.handle, thumb: c.thumb, channelId: c.channelId, missing: missingScopes(c.scopes || []), connectedAt: c.connectedAt, connectedBy: c.connectedByName,
+    status: c.status, title: c.title, handle: c.handle, thumb: c.thumb, channelId: c.channelId, missing: missingScopes(c.scopes || []), extraMissing: missingExtra(c.scopes || []), connectedAt: c.connectedAt, connectedBy: c.connectedByName,
     refreshExpiresAt: c.refreshExpiresAt, downAt: c.downAt, stats: c.stats || null, statsAt: c.statsAt,
   };
 }
