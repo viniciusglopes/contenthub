@@ -19,8 +19,8 @@ barrar um vídeo já enviado vira aviso para tirar o agendamento no YouTube Stud
 
 ## Cadência e fila
 
-Padrão (Vinicius, tg 40712, Midnight Zone em jan/2027): longos segunda e quinta 14h BRT, 2 Shorts por semana
-intercalados (quarta e sábado 14h). Tudo configurável por projeto (`time`, `shortsTime`, `longWeekdays`,
+Padrão (Vinicius, tg 40721, Midnight Zone em jan/2027): 1 longo por semana na quinta 14h BRT, 2 Shorts por
+semana na segunda e no sábado 14h. Tudo configurável por projeto (`time`, `shortsTime`, `longWeekdays`,
 `shortWeekdays`, dias 0 = domingo). Envio sem `date`/`publishAt` entra na FILA: o próximo dia da semana do tipo dele
 que ainda não tem envio automático ativo no projeto e cabe depois da prévia. Barrado/cancelado libera o dia.
 

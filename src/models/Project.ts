@@ -32,13 +32,13 @@ const ProjectSchema = new Schema<IProject>(
     ytAuto: {
       enabled: { type: Boolean, default: false },
       /** horário padrão do vídeo longo e dos Shorts (Brasília, HH:MM) */
-      // padrão = cadência do Midnight Zone em jan/2027 (Vinicius, tg 40712): longos seg e qui 14h,
-      // 2 Shorts por semana intercalados (qua e sáb 14h)
+      // padrão = cadência do Midnight Zone em jan/2027 (Vinicius, tg 40721, revisa a 40712): 1 longo por
+      // semana na quinta 14h; 2 Shorts por semana, segunda e sábado 14h (espaçados do longo)
       time: { type: String, default: "14:00" },
       shortsTime: { type: String, default: "14:00" },
       /** dias da semana dos longos e dos Shorts sem data (0 = domingo ... 6 = sábado): a fila pega o próximo livre */
-      longWeekdays: { type: [Number], default: () => [1, 4] },
-      shortWeekdays: { type: [Number], default: () => [3, 6] },
+      longWeekdays: { type: [Number], default: () => [4] },
+      shortWeekdays: { type: [Number], default: () => [1, 6] },
       /** Short preso a um longo (after + n): dias depois do vídeo longo (1 = no dia seguinte) */
       shortsDays: { type: [Number], default: () => [1, 2, 3] },
       previewHours: { type: Number, default: 24 },

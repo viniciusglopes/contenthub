@@ -14,7 +14,7 @@ Ela vem **desligada**. Só o **dono da conta** liga, e vale só para o projeto e
 ## Ligar
 
 1. No menu, clique em **YouTube**, escolha o projeto e abra a aba **Publicação automática**.
-2. Confira os horários (Brasília) e os dias da semana: o padrão é vídeo longo na segunda e na quinta às 14h e Shorts na quarta e no sábado às 14h (dias: 0 = domingo até 6 = sábado). Vídeo que chega sem data entra na fila e pega o próximo dia livre do tipo dele, inclusive Short de vídeo antigo.
+2. Confira os horários (Brasília) e os dias da semana: o padrão é um vídeo longo por semana, na quinta às 14h, e Shorts na segunda e no sábado às 14h (dias: 0 = domingo até 6 = sábado). Vídeo que chega sem data entra na fila e pega o próximo dia livre do tipo dele, inclusive Short de vídeo antigo.
 3. Escolha quantas horas antes a prévia chega (padrão 24) e o chat do Telegram que recebe.
 4. Leia a declaração, marque a caixa e clique em **Ligar publicação automática**.
 

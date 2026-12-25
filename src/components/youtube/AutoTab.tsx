@@ -18,7 +18,7 @@ const BLOCK: Record<string, string> = { barrado: "Barrado", manual: "Barrar no S
 /** PUBLICAÇÃO AUTOMÁTICA (ES-0369): política do projeto e os envios que a automação fez. */
 export default function AutoTab({ project, canManage, onMsg }: { project: string; canManage: boolean; onMsg: (m: Msg) => void }) {
   const [s, setS] = useState<State | null>(null);
-  const [form, setForm] = useState({ time: "14:00", shortsTime: "14:00", longWeekdays: "1, 4", shortWeekdays: "3, 6", shortsDays: "1, 2, 3", previewHours: "24", previewTo: "" });
+  const [form, setForm] = useState({ time: "14:00", shortsTime: "14:00", longWeekdays: "4", shortWeekdays: "1, 6", shortsDays: "1, 2, 3", previewHours: "24", previewTo: "" });
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState("");
 
@@ -72,8 +72,8 @@ export default function AutoTab({ project, canManage, onMsg }: { project: string
         <div className="grid sm:grid-cols-2 gap-3">
           {field("time", "Horário do vídeo longo (Brasília)", "HH:MM")}
           {field("shortsTime", "Horário dos Shorts (Brasília)", "HH:MM")}
-          {field("longWeekdays", "Dias dos vídeos longos", "0 = domingo ... 6 = sábado. Ex.: 1, 4 (seg e qui)")}
-          {field("shortWeekdays", "Dias dos Shorts", "Ex.: 3, 6 (qua e sáb). Shorts de vídeo antigo entram aqui")}
+          {field("longWeekdays", "Dias dos vídeos longos", "0 = domingo ... 6 = sábado. Ex.: 4 (quinta)")}
+          {field("shortWeekdays", "Dias dos Shorts", "Ex.: 1, 6 (seg e sáb). Shorts de vídeo antigo entram aqui")}
           {field("shortsDays", "Short preso a um longo: dias depois", "Só quando a automação manda o número do Short. Ex.: 1, 2, 3")}
           {field("previewHours", "Prévia: horas antes", "De 1 a 72")}
           {field("previewTo", "Telegram que recebe a prévia (chat)", "Só números")}

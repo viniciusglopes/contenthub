@@ -56,8 +56,8 @@ export function normalizePolicy(raw: any): Policy {
   const r = raw || {};
   return {
     enabled: r.enabled === true, time: TIME_RE.test(r.time) ? r.time : "14:00", shortsTime: TIME_RE.test(r.shortsTime) ? r.shortsTime : "14:00",
-    longWeekdays: Array.isArray(r.longWeekdays) && r.longWeekdays.length ? r.longWeekdays.map(Number) : [1, 4],
-    shortWeekdays: Array.isArray(r.shortWeekdays) && r.shortWeekdays.length ? r.shortWeekdays.map(Number) : [3, 6],
+    longWeekdays: Array.isArray(r.longWeekdays) && r.longWeekdays.length ? r.longWeekdays.map(Number) : [4],
+    shortWeekdays: Array.isArray(r.shortWeekdays) && r.shortWeekdays.length ? r.shortWeekdays.map(Number) : [1, 6],
     shortsDays: Array.isArray(r.shortsDays) && r.shortsDays.length ? r.shortsDays.map(Number) : [1, 2, 3],
     previewHours: Number(r.previewHours) || 24, previewTo: String(r.previewTo || ""), version: Number(r.version) || 0, declaration: String(r.declaration || ""),
     enabledByName: String(r.enabledByName || ""), enabledByEmail: String(r.enabledByEmail || ""), enabledAt: r.enabledAt || null, changedAt: r.changedAt || null,

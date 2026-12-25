@@ -5,7 +5,7 @@
 //        --titulo "..." --descricao-arquivo desc.txt --tags "a, b" [--data AAAA-MM-DD [--hora HH:MM] | --publishAt ISO]
 //   node scripts/yt-auto.mjs publicar ... --kind short --after mz-video02 [--n 1]   (sem --n e sem --data: fila de Short)
 //   node scripts/yt-auto.mjs publicar ... --kind short --relacionado Np4rca5QgVo     (Short de vídeo antigo, fila)
-//   (sem --data/--publishAt o envio entra na FILA: próximo dia livre da política, ex.: longos seg/qui, Shorts qua/sáb)
+//   (sem --data/--publishAt o envio entra na FILA: próximo dia livre da política, ex.: longo na quinta, Shorts seg/sáb)
 //   node scripts/yt-auto.mjs avisos            (só mostra as prévias/problemas pendentes; NÃO manda)
 //   node scripts/yt-auto.mjs avisos --enviar   (manda no Telegram e marca como mandado)
 //   node scripts/yt-auto.mjs barrar <código> [--por "Vinicius"]

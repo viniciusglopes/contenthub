@@ -135,13 +135,13 @@ describe("regras puras", () => {
     const long = new Date("2026-12-29T16:00:00Z");
     expect(schedule(p, { kind: "short", after: long, n: 2 }, BASE).toISOString()).toBe("2026-12-31T18:30:00.000Z");
     expect(schedule(p, { kind: "video", publishAt: "2026-12-30T13:00:00-03:00" }, BASE).toISOString()).toBe("2026-12-30T16:00:00.000Z");
-    // fila: sábado 26/12; longos seg/qui, Shorts qua/sáb (padrão da cadência do Vinicius, tg 40712)
-    expect(schedule(p, { kind: "video" }, BASE).toISOString()).toBe("2026-12-28T16:00:00.000Z");
-    expect(schedule(p, { kind: "video", taken: [new Date("2026-12-28T16:00:00Z")] }, BASE).toISOString()).toBe("2026-12-31T16:00:00.000Z");
-    expect(schedule(p, { kind: "short" }, BASE).toISOString()).toBe("2026-12-30T18:30:00.000Z");
-    expect(schedule(p, { kind: "short", taken: [new Date("2026-12-30T18:30:00Z")] }, BASE).toISOString()).toBe("2027-01-02T18:30:00.000Z");
-    // domingo 27/12 15h BRT: a segunda 28/12 14h não cabe a prévia de 24 h + 1 h => quinta
-    expect(schedule(p, { kind: "video" }, Date.parse("2026-12-27T18:00:00Z")).toISOString()).toBe("2026-12-31T16:00:00.000Z");
+    // fila: sábado 26/12; padrão (tg 40721) longo na quinta, Shorts segunda e sábado
+    expect(schedule(p, { kind: "video" }, BASE).toISOString()).toBe("2026-12-31T16:00:00.000Z");
+    expect(schedule(p, { kind: "video", taken: [new Date("2026-12-31T16:00:00Z")] }, BASE).toISOString()).toBe("2027-01-07T16:00:00.000Z");
+    expect(schedule(p, { kind: "short" }, BASE).toISOString()).toBe("2026-12-28T18:30:00.000Z");
+    expect(schedule(p, { kind: "short", taken: [new Date("2026-12-28T18:30:00Z")] }, BASE).toISOString()).toBe("2027-01-02T18:30:00.000Z");
+    // domingo 27/12 15h BRT: o Short de segunda 15h30 não cabe a prévia de 24 h + 1 h => sábado
+    expect(schedule(p, { kind: "short" }, Date.parse("2026-12-27T18:00:00Z")).toISOString()).toBe("2027-01-02T18:30:00.000Z");
   });
   it("recusa cedo demais (o YouTube publicaria na hora), sem fuso, longe demais, Short sem referência e n fora", () => {
     const bad = (i: any) => { try { schedule(p, i, BASE); return ""; } catch (e: any) { return e.field; } };
@@ -155,7 +155,7 @@ describe("regras puras", () => {
   });
   it("campos da política conferidos; padrão desligado", () => {
     const d = normalizePolicy(undefined);
-    expect([d.enabled, d.time, d.shortsTime, d.longWeekdays, d.shortWeekdays, d.shortsDays, d.previewHours]).toEqual([false, "14:00", "14:00", [1, 4], [3, 6], [1, 2, 3], 24]);
+    expect([d.enabled, d.time, d.shortsTime, d.longWeekdays, d.shortWeekdays, d.shortsDays, d.previewHours]).toEqual([false, "14:00", "14:00", [4], [1, 6], [1, 2, 3], 24]);
     expect(parsePolicyInput({ longWeekdays: "4, 1", shortWeekdays: [6, 3, 3] }, d)).toMatchObject({ longWeekdays: [1, 4], shortWeekdays: [3, 6] });
     expect(() => parsePolicyInput({ shortWeekdays: [7] }, d)).toThrow();
     expect(parsePolicyInput({ shortsDays: "3, 1, 1", previewHours: 12, previewTo: " 194543050 " }, d)).toMatchObject({ shortsDays: [1, 3], previewHours: 12, previewTo: "194543050" });
@@ -272,18 +272,18 @@ describe("envio automático agendado", () => {
     const short = (ref: string, o: any = {}) => pub({ project: String(A.project._id), ref, kind: "short", asset: f.data.asset._id, title: ref, relatedVideoId: "Np4rca5QgVo", ...o });
     const s2 = await short("mz-v1-short2");
     const s3 = await short("mz-v1-short3");
-    // sábado 26/12 09:00 BRT: quarta 30/12 14h e sábado 02/01 14h
-    expect([s2.data.upload.publishAt, s3.data.upload.publishAt]).toEqual(["2026-12-30T17:00:00.000Z", "2027-01-02T17:00:00.000Z"]);
+    // sábado 26/12 09:00 BRT: segunda 28/12 14h e sábado 02/01 14h
+    expect([s2.data.upload.publishAt, s3.data.upload.publishAt]).toEqual(["2026-12-28T17:00:00.000Z", "2027-01-02T17:00:00.000Z"]);
     expect(s2.data.upload.related).toEqual({ ref: "", videoId: "Np4rca5QgVo" });
     const l1 = await pub(longBody(f.data.asset._id, { date: undefined, ref: "mz-video02" }));
     const l2 = await pub(longBody(f.data.asset._id, { date: undefined, ref: "mz-video03" }));
-    expect([l1.data.upload.publishAt, l2.data.upload.publishAt]).toEqual(["2026-12-28T17:00:00.000Z", "2026-12-31T17:00:00.000Z"]);
+    expect([l1.data.upload.publishAt, l2.data.upload.publishAt]).toEqual(["2026-12-31T17:00:00.000Z", "2027-01-07T17:00:00.000Z"]);
     // Short do vídeo novo, sem n: entra na fila de Short e aponta para o longo
     const s4 = await short("mz-video02-short1", { relatedVideoId: undefined, after: "mz-video02" });
-    expect([s4.data.upload.publishAt, s4.data.upload.related.ref]).toEqual(["2027-01-06T17:00:00.000Z", "mz-video02"]);
+    expect([s4.data.upload.publishAt, s4.data.upload.related.ref]).toEqual(["2027-01-04T17:00:00.000Z", "mz-video02"]);
     // barrado sai da fila: o dia fica livre de novo
     await call(barrar.POST, { method: "POST", path: "/x", headers: bot(), body: { code: s2.data.upload.code } });
-    expect((await short("mz-v1-short4")).data.upload.publishAt).toBe("2026-12-30T17:00:00.000Z");
+    expect((await short("mz-v1-short4")).data.upload.publishAt).toBe("2026-12-28T17:00:00.000Z");
     expect((await short("mz-x", { relatedVideoId: "curto" })).data.field).toBe("relatedVideoId");
   });
   it("validações: ref, kind, título, horário cedo demais, sem ficha do canal, sem canal ligado", async () => {
