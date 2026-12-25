@@ -633,6 +633,25 @@ export const ARTICLES: Article[] = [
     "body": "# Chave grátis do Google Gemini\n\nO Google tem um plano grátis para os modelos de texto do Gemini. Uso profissional é permitido no Brasil. No plano grátis, o Google **usa os textos para melhorar os produtos dele** e pessoas podem ler: não envie dado pessoal nem confidencial.\n\n## 1. Pegue a chave\n\n:::fora Google AI Studio\nlink: https://aistudio.google.com/api-keys\ncaminho: Entre com a sua conta Google > Clique em **Create API key** > Dê um nome e escolha um projeto **sem cobrança** (Free tier) > Copie a chave\ncopie: a chave (ela costuma aparecer uma vez só)\ncole: Hub de IA › Chaves de IA › Adicionar chave › Chave da API\ndesenho: chave-google-gemini\n:::\n\nOs nomes dos botões podem mudar no site deles.\n\n## 2. Cadastre no ContentHub\n\n1. No menu, abra **Hub de IA** e clique em **Adicionar chave**.\n2. Em **Provedor**, escolha **Google** e cole a chave.\n3. Marque só **Texto**, deixe o modelo **Gemini 3.5 Flash-Lite** e marque **Esta chave é do plano grátis**.\n4. Clique em **Salvar** e depois em **Testar**.\n\n**O que você deve ver:** a chave na lista, com \"ok\" e \"plano grátis\".\n\n> Se você ligar a cobrança (billing) nesse projeto, o Google passa a cobrar e o ContentHub não vê. Use um projeto separado para o grátis.\n\nA cota do dia vira à meia-noite do Pacífico. O Google não informa quanto falta por aqui: veja no [painel oficial](https://aistudio.google.com/rate-limit).\n\nFonte oficial: [Termos da API do Gemini](https://ai.google.dev/gemini-api/terms) e [preços](https://aistudio.google.com/docs/pricing), lidos em 06/12/2026."
   },
   {
+    "id": "youtube-automatico",
+    "title": "YouTube: publicação automática",
+    "summary": "Deixar a automação enviar os vídeos já agendados, receber a prévia no Telegram e barrar quando precisar.",
+    "order": 34,
+    "admin": false,
+    "tags": [
+      "youtube",
+      "automático",
+      "agendar",
+      "publicar sozinho",
+      "prévia",
+      "telegram",
+      "barrar",
+      "shorts",
+      "sintético"
+    ],
+    "body": "# YouTube: publicação automática\n\nCom a publicação automática ligada, a automação do projeto envia cada vídeo ao seu canal **já agendado**: ele fica privado e o YouTube torna público no horário marcado. Todo vídeo vai marcado como **conteúdo alterado ou sintético** e **não é para crianças**.\n\nEla vem **desligada**. Só o **dono da conta** liga, e vale só para o projeto escolhido.\n\n## Ligar\n\n1. No menu, clique em **YouTube**, escolha o projeto e abra a aba **Publicação automática**.\n2. Confira os horários (Brasília) e os dias da semana: o padrão é vídeo longo na segunda e na quinta às 14h e Shorts na quarta e no sábado às 14h (dias: 0 = domingo até 6 = sábado). Vídeo que chega sem data entra na fila e pega o próximo dia livre do tipo dele, inclusive Short de vídeo antigo.\n3. Escolha quantas horas antes a prévia chega (padrão 24) e o chat do Telegram que recebe.\n4. Leia a declaração, marque a caixa e clique em **Ligar publicação automática**.\n\nLigar é a sua autorização: os vídeos da automação deixam de passar pelo checklist de cada vídeo. Quem ligou, quando e o texto aceito ficam guardados, e cada envio guarda qual versão da autorização valia.\n\n## Vídeo relacionado dos Shorts\n\nO YouTube não deixa programas de fora marcarem o \"vídeo relacionado\" do Short. A prévia traz o link do vídeo longo dele: marque no app do YouTube ou no Studio.\n\n## A prévia\n\nAntes do horário chega no Telegram: projeto, título, horário, o link do vídeo (privado, abre logado na conta do canal) e um código. Para impedir, responda **barrar** e o código (ex.: barrar k7m2pq). Sem resposta, publica.\n\n## Barrar pelo ContentHub\n\nNa lista **Envios automáticos**, clique em **Barrar**. Se o vídeo ainda não foi enviado, nada vai ao YouTube. Se já foi, o ContentHub tira o agendamento, desde que o canal tenha dado a permissão de alterar vídeos. Sem essa permissão, o aviso diz para tirar o agendamento no YouTube Studio (Visibilidade, Privado).\n\n## Desligar\n\nClique em **Desligar**. Envios que ainda não começaram param e não vão ao YouTube. Vídeo que já está agendado no YouTube continua agendado: barre um por um."
+  },
+  {
     "id": "chave-groq",
     "title": "Chave grátis do Groq",
     "summary": "Como pegar a chave do Groq, o que cabe no plano grátis e como cadastrar.",

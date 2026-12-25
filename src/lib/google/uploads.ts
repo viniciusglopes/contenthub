@@ -18,6 +18,7 @@ import { GoogleError, endpoints, errorOf, friendlyGoogle, getJson, gfetch, myCha
 import { maintain, withToken } from "./connection";
 import { loadNumbers } from "./numbers";
 import { SCOPES, YT_LIMITS, bytesOf, splitTags, tagsLength } from "./spec";
+import { autoStartProblem } from "./auto-guard";
 
 // ENVIO DE VÍDEO (upload retomável do YouTube), sempre PRIVADO e só a pedido do dono da conta.
 // Não duplicar: um envio por cartão (índice único); o endereço da sessão é gravado ANTES do primeiro
@@ -36,6 +37,7 @@ const OPEN = ["fila", "enviando"];
 export const publicUpload = (u: any) => ({
   _id: String(u._id), video: String(u.video), status: u.status, title: u.title, fileName: u.fileName, bytes: u.bytes, sent: u.sent, finishing: Boolean(u.finalAt), error: u.error, videoId: u.videoId, privacy: u.privacy,
   byName: u.byName, createdAt: u.createdAt, finishedAt: u.finishedAt, waiting: Boolean(u.runAfter && u.status === "fila"), current: u.slot === "ativo",
+  publishAt: u.publishAt || null, auto: Boolean(u.auto), kind: u.kind || "", ref: u.ref || "", code: u.code || "", related: u.related || null, previewSentAt: u.previewSentAt || null, block: u.block || "", blockedAt: u.blockedAt || null, blockedBy: u.blockedBy || "", blockNote: u.blockNote || "",
 });
 
 async function card(org: Org, id: unknown): Promise<any> {
@@ -63,14 +65,8 @@ export async function uploadOptions(org: Org, videoId: unknown) {
 
 const bad = (msg: string, field: string) => new FriendlyError(msg, 400, field);
 
-export async function createUpload(who: { org: Org; userId: string; name: string }, b: Record<string, any>) {
-  const org = who.org;
-  await assertConnectEnabled(org);
-  const v = await card(org, b.video);
-  if (v.status !== "pronto") throw new FriendlyError("Só vídeo marcado Pronto pode ser enviado. Complete o checklist primeiro.", 409);
-  const conn: any = await YtConnection.findOne({ organization: org, project: v.project }).lean();
-  if (!conn || conn.status !== "ativa") throw new FriendlyError("Este projeto não tem canal do YouTube ligado. Conecte em YouTube › Canal conectado.", 409, "conexao");
-  if (!conn.scopes.includes(SCOPES.envio)) throw new FriendlyError("A permissão de enviar vídeos não foi marcada no Google. Reconecte o canal e marque todas as caixas.", 409, "conexao");
+/** Título, descrição e tags dentro das regras do YouTube (serve ao envio manual e ao automático). */
+export function validateMeta(b: Record<string, any>) {
   const title = typeof b.title === "string" ? b.title.trim() : "";
   const description = typeof b.description === "string" ? b.description.replace(/\r\n/g, "\n") : "";
   const tags = splitTags(Array.isArray(b.tags) ? b.tags.join(",") : String(b.tags || ""));
@@ -81,6 +77,18 @@ export async function createUpload(who: { org: Org; userId: string; name: string
   if (/[<>]/.test(description)) throw bad("O YouTube não aceita os sinais < e > na descrição.", "description");
   if (tagsLength(tags) > YT_LIMITS.tags) throw bad(`As tags passam de ${YT_LIMITS.tags} caracteres.`, "tags");
   if (/[<>]/.test(tags.join())) throw bad("O YouTube não aceita os sinais < e > nas tags.", "tags");
+  return { title, description, tags };
+}
+
+export async function createUpload(who: { org: Org; userId: string; name: string }, b: Record<string, any>) {
+  const org = who.org;
+  await assertConnectEnabled(org);
+  const v = await card(org, b.video);
+  if (v.status !== "pronto") throw new FriendlyError("Só vídeo marcado Pronto pode ser enviado. Complete o checklist primeiro.", 409);
+  const conn: any = await YtConnection.findOne({ organization: org, project: v.project }).lean();
+  if (!conn || conn.status !== "ativa") throw new FriendlyError("Este projeto não tem canal do YouTube ligado. Conecte em YouTube › Canal conectado.", 409, "conexao");
+  if (!conn.scopes.includes(SCOPES.envio)) throw new FriendlyError("A permissão de enviar vídeos não foi marcada no Google. Reconecte o canal e marque todas as caixas.", 409, "conexao");
+  const { title, description, tags } = validateMeta(b);
   if (typeof b.madeForKids !== "boolean") throw bad("Responda se o vídeo é feito para crianças.", "madeForKids");
   if (typeof b.synthetic !== "boolean") throw bad("Responda se o vídeo tem conteúdo alterado ou sintético.", "synthetic");
   if (b.confirm !== true || b.channelId !== conn.channelId) throw bad("Confirme o canal e o envio como privado.", "confirm");
@@ -172,7 +180,9 @@ async function run(u: any, lock: string): Promise<void> {
   const complete = async (v: any) => {
     if (!v?.id) throw new GoogleError("rede", 200, "sem_video");
     const privacy = String(v.status?.privacyStatus || "private");
-    await finish("enviado", { videoId: String(v.id), privacy, sent: u.bytes, sessionUri: "", error: privacy === "private" ? "" : "ATENÇÃO: o YouTube informou que este vídeo não está privado. Confira agora no YouTube Studio." });
+    const unscheduled = u.publishAt && !v.status?.publishAt;
+    const error = privacy !== "private" ? "ATENÇÃO: o YouTube informou que este vídeo não está privado. Confira agora no YouTube Studio." : unscheduled ? "ATENÇÃO: o YouTube não devolveu o horário de publicação. Confira o agendamento no YouTube Studio." : "";
+    await finish("enviado", { videoId: String(v.id), privacy, sent: u.bytes, sessionUri: "", error });
     await release(u);
   };
   let fh: Awaited<ReturnType<typeof open>> | null = null;
@@ -187,6 +197,13 @@ async function run(u: any, lock: string): Promise<void> {
     });
     const received = (r: Response) => Number(/bytes=0-(\d+)/.exec(r.headers.get("range") || "")?.[1] ?? -1) + 1;
 
+    if (u.auto && !u.finalAt) {
+      // ES-0369: a cada volta (inclusive retomada) a política tem de continuar ligada, nada barrado, e o
+      // envio tem de acabar antes da hora da prévia (publishAt no passado faz o YouTube publicar NA HORA).
+      // Antes do último pedaço o vídeo ainda não existe no YouTube: parar aqui não publica nada.
+      const why = await autoStartProblem(u);
+      if (why) throw new Permanent(why);
+    }
     if (u.sessionUri) {
       // retomada: quem diz quanto chegou é o YouTube
       const r = await authed((t) => put(t, { "Content-Length": "0", "Content-Range": `bytes */${u.bytes}` }));
@@ -213,7 +230,7 @@ async function run(u: any, lock: string): Promise<void> {
       const meta = JSON.stringify({
         snippet: { title: u.title, description: u.description, tags: u.tags },
         // privacyStatus é fixo: sem ele o YouTube publica o vídeo como PÚBLICO
-        status: { privacyStatus: "private", selfDeclaredMadeForKids: u.madeForKids, containsSyntheticMedia: u.synthetic },
+        status: { privacyStatus: "private", selfDeclaredMadeForKids: u.madeForKids, containsSyntheticMedia: u.synthetic, ...(u.publishAt ? { publishAt: new Date(u.publishAt).toISOString() } : {}) },
       });
       const r = await authed((t) => gfetch(url, { method: "POST", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Length": String(u.bytes), "X-Upload-Content-Type": u.mime }, body: meta }));
       if (!r.ok) throw await errorOf(r);

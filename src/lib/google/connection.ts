@@ -11,7 +11,7 @@ import Project from "@/models/Project";
 import { YtConnection, YtPending, YtUpload } from "@/models/YtConnection";
 import { type ChannelInfo, GoogleError, type Tokens, endpoints, exchangeCode, friendlyGoogle, myChannel, refreshAccess, revokeToken } from "./api";
 import { assertConnectEnabled, connectEnabled, googleClient, noteProblem, redirectUri, requireClient } from "./client";
-import { SCOPES, missingScopes } from "./spec";
+import { missingScopes, requestedScopes } from "./spec";
 
 // LIGAR UM CANAL A UM PROJETO. Ida: `state` assinado + registro de uso único preso a conta, projeto,
 // usuário, sessão e navegador (nonce no cookie) + PKCE. Volta: troca o código, lê o canal e ESPERA a
@@ -41,7 +41,7 @@ export async function startConnect(a: Actor, projectId: unknown) {
   const state = signState({ t: "yt", pid: String(p._id), org: String(a.org), uid: a.userId, project: String(project), sid }, STATE_TTL_MS, nowMs());
   const u = new URL(endpoints().auth);
   for (const [k, v] of Object.entries({
-    client_id: client.clientId, redirect_uri: redirectUri(), response_type: "code", scope: Object.values(SCOPES).join(" "), state,
+    client_id: client.clientId, redirect_uri: redirectUri(), response_type: "code", scope: requestedScopes().join(" "), state,
     access_type: "offline", prompt: "consent select_account", code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256",
   })) u.searchParams.set(k, v);
   return { url: u.toString(), nonce };

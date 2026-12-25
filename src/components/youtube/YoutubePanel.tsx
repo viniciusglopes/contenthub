@@ -2,10 +2,11 @@
 /* eslint-disable react-hooks/set-state-in-effect -- canal e aba lidos do link e carga inicial */
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, ClipboardList, Link2, Plus, SquarePlay } from "lucide-react";
+import { Bot, CalendarDays, ClipboardList, Link2, Plus, SquarePlay } from "lucide-react";
 import { send } from "@/components/http";
 import { Notice } from "@/components/studio/shared";
 import { RETURN_MESSAGES } from "@/lib/google/spec";
+import AutoTab from "./AutoTab";
 import ChannelSetup from "./ChannelSetup";
 import ConnectionTab from "./ConnectionTab";
 import VideoBoard from "./VideoBoard";
@@ -17,6 +18,7 @@ const TABS = [
   { id: "canal", label: "Ficha do canal", icon: ClipboardList },
   { id: "calendario", label: "Calendário e vídeos", icon: CalendarDays },
   { id: "conexao", label: "Canal conectado", icon: Link2 },
+  { id: "automatico", label: "Publicação automática", icon: Bot },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
@@ -42,7 +44,7 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     const aba = p.get("aba");
-    if (aba === "calendario" || aba === "conexao") setTabState(aba);
+    if (aba === "calendario" || aba === "conexao" || aba === "automatico") setTabState(aba);
     // volta do Google: só o código do resultado vem no link, e sai dele depois de lido
     const back = RETURN_MESSAGES[p.get("yt") || ""];
     if (back) setMsg(back);
@@ -102,7 +104,7 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
               </select>
             </label>
           )}
-          {channels.length > 0 && !creating && <button type="button" className="text-xs text-gray-400 hover:text-gray-200 underline underline-offset-2" onClick={() => { setCreating(true); if (tab === "conexao") setTab("canal"); }}>Novo canal</button>}
+          {channels.length > 0 && !creating && <button type="button" className="text-xs text-gray-400 hover:text-gray-200 underline underline-offset-2" onClick={() => { setCreating(true); if (tab === "conexao" || tab === "automatico") setTab("canal"); }}>Novo canal</button>}
           {list && (
             <nav className="flex flex-wrap gap-1 md:ml-auto max-w-full" aria-label="Áreas do YouTube">
               {TABS.filter((t) => channel || t.id !== "calendario").map((t) => (
@@ -115,7 +117,7 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
         </div>
         {msg && <Notice tone={msg.tone} onClose={() => setMsg(null)}>{msg.text}</Notice>}
 
-        {list && tab !== "conexao" && (!channels.length || creating) && (
+        {list && tab !== "conexao" && tab !== "automatico" && (!channels.length || creating) && (
           <section className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-3 max-w-xl" data-testid="yt-novo">
             <div className="flex items-center gap-2 text-gray-100 font-semibold"><SquarePlay size={18} className="text-brand-400" /> {channels.length ? "Novo canal" : "Planeje um canal do YouTube"}</div>
             {!channels.length && <p className="text-sm text-gray-400">Do nicho ao roteiro, na ordem do método dos 10 prompts: nota do nicho, concorrente, identidade, palavras-chave e calendário de 30 dias. Depois, cada vídeo passa por títulos, gancho, roteiro, thumbnail e o checklist de monetização. A ficha do canal entra sozinha em todo pedido à IA.</p>}
@@ -130,6 +132,7 @@ export default function YoutubePanel({ projects, selectedProject, onSelectProjec
         )}
 
         {tab === "conexao" && <ConnectionTab key={project} project={project} projectName={projects.find((p) => p._id === project)?.name || ""} canManage={canManage} onMsg={setMsg} />}
+        {tab === "automatico" && <AutoTab key={project} project={project} canManage={canManage} onMsg={setMsg} />}
         {channel && !creating && tab === "canal" && (
           <ChannelSetup key={channel._id} channel={channel} youtubeKey={Boolean(list?.sources.youtube)} onChannel={(c) => { setChannel(c); loadList(); }} onVideos={(v) => { setVideos(v); setTab("calendario"); }} onDeleted={() => { setChannelId(""); loadList(); }} />
         )}

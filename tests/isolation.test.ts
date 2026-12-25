@@ -661,9 +661,26 @@ const CASES: Record<string, Case> = {
     attack: (t) => [{ method: "POST", path: "/api/youtube/envios", body: { video: String(t.ytVideo._id), asset: String(t.asset._id), confirm: true } }],
     own: (t) => ({ method: "POST", path: "/api/youtube/envios", body: { video: String(t.ytVideo._id) }, expect: 409 }),
   },
+  // ES-0369: publicação automática. As rotas da automação só entram com CONTENTHUB_BOT_TOKEN (sem login);
+  // a organização sai do projeto pedido e só vale com a política ligada (provas em tests/yt-auto.test.ts).
+  "POST /api/automacao/youtube/partes": { access: "bot", why: "automação: token de servidor; arquivo vai para a organização do projeto com a política ligada" },
+  "POST /api/automacao/youtube/publicar": { access: "bot", why: "automação: token de servidor; cartão e envio na organização do projeto com a política ligada" },
+  "GET /api/automacao/youtube/avisos": { access: "bot", why: "automação: token de servidor; lista prévias/problemas de envios automáticos para o Billy mandar no Telegram" },
+  "POST /api/automacao/youtube/avisos": { access: "bot", why: "automação: token de servidor; marca aviso como mandado" },
+  "POST /api/automacao/youtube/barrar": { access: "bot", why: "automação: token de servidor; barra pelo código curto do Telegram" },
+  "GET /api/youtube/automatico": {
+    access: "org",
+    attack: (t) => [{ path: `/api/youtube/automatico?project=${t.project._id}` }],
+    own: (t) => ({ path: `/api/youtube/automatico?project=${t.project._id}` }),
+  },
+  "PUT /api/youtube/automatico": {
+    access: "owner",
+    attack: (t) => [{ method: "PUT", path: "/api/youtube/automatico", body: { project: String(t.project._id), time: "09:00" } }, { method: "PUT", path: "/api/youtube/automatico", body: { project: String(t.project._id), enabled: true, declaracao: true } }],
+    own: (t) => ({ method: "PUT", path: "/api/youtube/automatico", body: { project: String(t.project._id), time: "14:00" } }),
+  },
   "PUT /api/youtube/envios/[id]": {
     access: "owner",
-    attack: (t) => ["cancelar", "continuar"].map((acao) => ({ method: "PUT", path: "/api/youtube/envios/x", params: { id: String(t.ytUpload._id) }, body: { acao } })),
+    attack: (t) => ["cancelar", "continuar", "barrar"].map((acao) => ({ method: "PUT", path: "/api/youtube/envios/x", params: { id: String(t.ytUpload._id) }, body: { acao } })),
     own: (t) => ({ method: "PUT", path: "/api/youtube/envios/x", params: { id: String(t.ytUpload._id) }, body: { acao: "cancelar" } }),
   },
   // ---- Radar de Virais
@@ -1418,7 +1435,7 @@ describe("inventário de rotas", () => {
       expect(handlers[key].access, `${key} não foi criada com route()`).toBe(CASES[key].access);
       const c = CASES[key];
       // rota que lê dado de cliente TEM de ter ataque e controle
-      if (c.access !== "public" && c.access !== "admin" && c.access !== "cron") expect(Boolean(c.attack && c.own), `${key} sem ataque/controle`).toBe(true);
+      if (c.access !== "public" && c.access !== "admin" && c.access !== "cron" && c.access !== "bot") expect(Boolean(c.attack && c.own), `${key} sem ataque/controle`).toBe(true);
       else expect(c.why, `${key} sem justificativa`).toBeTruthy();
     }
   });

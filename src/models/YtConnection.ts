@@ -94,9 +94,33 @@ const YtUploadSchema = new Schema(
     by: { type: Schema.Types.ObjectId, ref: "User", default: null },
     byName: { type: String, default: "" },
     finishedAt: { type: Date, default: null },
+    // ---- ES-0369: publicação automática ----
+    /** quando o YouTube torna público (vai no envio como status.publishAt, com privacyStatus private) */
+    publishAt: { type: Date, default: null },
+    /** criado pela automação (token de servidor), com a política do projeto ligada */
+    auto: { type: Boolean, default: false },
+    /** retrato da política no momento do envio (versão, quem ligou, quando, declaração) */
+    policy: { type: Schema.Types.Mixed, default: null },
+    kind: { type: String, default: "" }, // video | short
+    /** chave de idempotência dada pelo script (ex.: mz-video02-short1) */
+    ref: { type: String, default: "" },
+    /** Short: o longo dele ({ ref, videoId }). A Data API não tem campo de "vídeo relacionado": vai na prévia. */
+    related: { type: Schema.Types.Mixed, default: null },
+    /** código curto para "barrar <código>" no Telegram */
+    code: { type: String, default: "" },
+    previewAt: { type: Date, default: null },
+    previewSentAt: { type: Date, default: null },
+    problemSentAt: { type: Date, default: null },
+    /** "" | barrado (não publica) | manual (precisa tirar o agendamento no Studio) | conferir */
+    block: { type: String, default: "" },
+    blockedAt: { type: Date, default: null },
+    blockedBy: { type: String, default: "" },
+    blockNote: { type: String, default: "" },
   },
   { timestamps: true, minimize: false }
 );
+YtUploadSchema.index({ organization: 1, ref: 1 }, { unique: true, partialFilterExpression: { ref: { $type: "string", $gt: "" } } });
+YtUploadSchema.index({ code: 1 }, { partialFilterExpression: { code: { $type: "string", $gt: "" } } });
 YtUploadSchema.plugin(tenantPlugin, { model: "YtUpload" });
 YtUploadSchema.index({ organization: 1, video: 1, slot: 1 }, { unique: true, partialFilterExpression: { slot: "ativo" } });
 YtUploadSchema.index({ status: 1, runAfter: 1 });

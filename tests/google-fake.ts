@@ -24,6 +24,7 @@ export async function googleFake(redirectUri: string, port = 0) {
     /** próximos N pedaços: grava e responde 503 */ chunkFails: 0,
     /** o último pedaço cria o vídeo, mas a resposta se perde */ loseFinal: false,
     /** atraso por pedaço (demo) */ slowMs: 0,
+    /** videos.update (ES-0369): recusa, ou finge que aceitou mas deixa o publishAt */ updateError: "", keepPublishAt: false, updates: [] as any[],
     channels: {
       pessoal: { id: "UCsimuladoPessoal000000001", title: "Histórias de Exemplo", handle: "@historiasdeexemplo", subs: 0, views: 0, videos: [] } as FakeChannel,
       marca: { id: "UCsimuladoMarca00000000002", title: "Marca Exemplo", handle: "@marcaexemplo", subs: 12840, views: 913200, videos: ["A ponte que ninguém terminou", "O trem que sumiu do mapa", "Por que esta cidade mudou de nome", "A ilha que virou cofre"].map((title, i) => ({ id: `vidMarca${i}`, title, privacy: i === 0 ? "private" : "public", publishedAt: `2026-11-${20 - i * 4}T12:00:00Z`, views: i === 0 ? 0 : 48200 - i * 9100 })) } as FakeChannel,
@@ -101,7 +102,19 @@ export async function googleFake(redirectUri: string, port = 0) {
     if (u.pathname.startsWith("/youtube/v3/") && f.dataError) return fail(res, 403, f.dataError);
     if (u.pathname === "/youtube/v3/channels") return send(res, 200, ch ? { items: [{ id: ch.id, snippet: { title: ch.title, customUrl: ch.handle, publishedAt: "2026-01-02T00:00:00Z", thumbnails: { medium: { url: `${f.url}/foto` } } }, statistics: { subscriberCount: String(ch.subs), viewCount: String(ch.views), videoCount: String(ch.videos.filter((v) => v.privacy === "public").length) }, contentDetails: { relatedPlaylists: { uploads: `UU${ch.id.slice(2)}` } } }] } : {});
     if (u.pathname === "/youtube/v3/playlistItems") return ch!.videos.length ? send(res, 200, { items: ch!.videos.map((v) => ({ contentDetails: { videoId: v.id } })) }) : fail(res, 404, "playlistNotFound");
-    if (u.pathname === "/youtube/v3/videos") return send(res, 200, { items: ch!.videos.filter((v) => u.searchParams.get("id")!.split(",").includes(v.id)).map((v) => ({ id: v.id, snippet: { title: v.title, publishedAt: v.publishedAt }, status: { privacyStatus: v.privacy }, statistics: { viewCount: String(v.views) } })) });
+    if (u.pathname === "/youtube/v3/videos" && req.method === "PUT") {
+      // videos.update part=status: precisa de youtube/force-ssl; o status mandado SUBSTITUI o anterior
+      if (!a.grant.scopes.some((x) => /auth\/youtube(\.force-ssl)?$/.test(x))) return fail(res, 403, "insufficientPermissions");
+      if (f.updateError) return fail(res, 400, f.updateError);
+      const b = JSON.parse(body.toString());
+      const v = ch!.videos.find((x) => x.id === b.id);
+      if (!v) return fail(res, 404, "videoNotFound");
+      f.updates.push(b);
+      v.privacy = b.status.privacyStatus;
+      v.meta = { ...(v.meta || {}), status: f.keepPublishAt ? { ...b.status, publishAt: v.meta?.status?.publishAt } : b.status };
+      return send(res, 200, { id: v.id, status: v.meta.status });
+    }
+    if (u.pathname === "/youtube/v3/videos") return send(res, 200, { items: ch!.videos.filter((v) => u.searchParams.get("id")!.split(",").includes(v.id)).map((v) => ({ id: v.id, snippet: { title: v.title, publishedAt: v.publishedAt }, status: { privacyStatus: v.privacy, ...(v.meta?.status?.publishAt ? { publishAt: v.meta.status.publishAt } : {}) }, statistics: { viewCount: String(v.views) } })) });
     if (u.pathname === "/v2/reports") {
       if (f.analyticsError) return fail(res, 403, f.analyticsError);
       const heads = (n: string[]) => n.map((name) => ({ name }));
@@ -130,7 +143,7 @@ export async function googleFake(redirectUri: string, port = 0) {
         if (f.loseFinal) { f.loseFinal = false; return req.socket.destroy(); }
       } else if (f.chunkFails > 0) { f.chunkFails--; return fail(res, 503, "backendError"); }
     }
-    return s.video ? send(res, 200, { id: s.video.id, snippet: { title: s.video.title }, status: { privacyStatus: s.video.privacy } }) : progress();
+    return s.video ? send(res, 200, { id: s.video.id, snippet: { title: s.video.title }, status: { privacyStatus: s.video.privacy, ...(s.video.meta?.status?.publishAt ? { publishAt: s.video.meta.status.publishAt } : {}) } }) : progress();
   });
   await new Promise<void>((r) => server.listen(port, "127.0.0.1", r));
   f.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { CRON_PATHS, SESSION_COOKIE, checkCronToken, verifySessionToken } from "@/lib/auth";
+import { BOT_PREFIX, CRON_PATHS, SESSION_COOKIE, checkBotToken, checkCronToken, verifySessionToken } from "@/lib/auth";
 
 // Primeira barreira: sem cookie assinado válido, nada passa (menos entrar e aceitar convite).
 // A segunda barreira é em cada rota (src/lib/api.ts): usuário ativo, papel e organização
@@ -30,6 +30,11 @@ export function proxy(request: NextRequest) {
     CRON_PATHS.some((p) => pathname === p) &&
     checkCronToken(request.headers.get("authorization"))
   ) {
+    return NextResponse.next();
+  }
+
+  // automação (ES-0369): só o token da automação; login não entra nessas rotas
+  if (pathname.startsWith(BOT_PREFIX) && checkBotToken(request.headers.get("authorization"))) {
     return NextResponse.next();
   }
 

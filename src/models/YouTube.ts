@@ -138,6 +138,8 @@ const YtVideoSchema = new Schema(
     checklist: { type: Schema.Types.Mixed, default: () => ({}) },
     checklistBy: { type: String, default: "" },
     checklistAt: { type: Date, default: null },
+    /** ES-0369: cartão criado pela automação (sem checklist humano; vale a política do projeto) */
+    auto: { type: Schema.Types.Mixed, default: null },
   },
   { timestamps: true, minimize: false }
 );

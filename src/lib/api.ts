@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Types } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
-import { checkCronToken } from "@/lib/auth";
+import { checkBotToken, checkCronToken } from "@/lib/auth";
 import { FriendlyError, notFound, toFriendly } from "@/lib/errors";
 import { type Session, getSession } from "@/lib/session";
 import { toObjectId } from "@/lib/tenant";
@@ -19,7 +19,9 @@ import Organization from "@/models/Organization";
 // admin     só administrador da plataforma
 // org+cron  login OU "Authorization: Bearer <CRON_TOKEN>"; no cron, `ctx.orgs` = todas as ativas
 // cron      SÓ "Authorization: Bearer <CRON_TOKEN>" (o agendador de publicação): login não entra
-export type Access = "public" | "org" | "owner" | "admin" | "org+cron" | "cron";
+// bot       SÓ "Authorization: Bearer <CONTENTHUB_BOT_TOKEN>" (automação do Billy, ES-0369): login não entra;
+//           a organização sai do projeto pedido, e só vale onde a política do projeto está ligada
+export type Access = "public" | "org" | "owner" | "admin" | "org+cron" | "cron" | "bot";
 
 export interface Ctx {
   req: NextRequest;
@@ -55,6 +57,8 @@ export function route(access: Access, handler: Handler): RouteFn {
       if (access === "cron") {
         if (!checkCronToken(req.headers.get("authorization"))) return UNAUTH();
         cron = true;
+      } else if (access === "bot") {
+        if (!checkBotToken(req.headers.get("authorization"))) return UNAUTH();
       } else if (access !== "public") {
         session = await getSession(req);
         if (!session && access === "org+cron" && checkCronToken(req.headers.get("authorization"))) {

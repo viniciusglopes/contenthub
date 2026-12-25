@@ -139,6 +139,18 @@ export function checkCronToken(authorization: string | null | undefined): boolea
   return m ? safeEqual(m[1], expected) : false;
 }
 
+// ---------- token da automação (ES-0369) ----------
+// Segredo SÓ de servidor, separado do CRON_TOKEN: com ele o Billy (script) envia vídeo e agenda publicação
+// num projeto que tenha a política "publicação automática" ligada. Mínimo de 32 caracteres.
+export function checkBotToken(authorization: string | null | undefined): boolean {
+  const expected = process.env.CONTENTHUB_BOT_TOKEN || "";
+  if (expected.length < 32 || !authorization) return false;
+  const m = /^Bearer\s+(.+)$/i.exec(authorization.trim());
+  return m ? safeEqual(m[1], expected) : false;
+}
+/** Rotas da automação: só com o token da automação (o proxy deixa passar; a rota confere de novo). */
+export const BOT_PREFIX = "/api/automacao/";
+
 // Rotas que aceitam o token de rotina além do login.
 export const CRON_PATHS = ["/api/instagram/sync", "/api/instagram/report", "/api/instagram/publish-due", "/api/estudio/worker", "/api/automacoes/worker", "/api/crm/lead-ads/processar"];
 

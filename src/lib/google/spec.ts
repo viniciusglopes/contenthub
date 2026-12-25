@@ -8,6 +8,12 @@ export const SCOPES = {
   envio: "https://www.googleapis.com/auth/youtube.upload",
 } as const;
 export type ScopeKey = keyof typeof SCOPES;
+/** Escopo EXTRA, só pedido com YT_PEDIR_GERENCIAR=true (ES-0369): alterar vídeo já enviado (videos.update), usado
+ *  para BARRAR uma publicação agendada. youtube.upload não basta para videos.update (doc oficial, 25/12/2026). */
+export const EXTRA_SCOPES = { gerenciar: "https://www.googleapis.com/auth/youtube.force-ssl" } as const;
+export const requestedScopes = (): string[] => [...Object.values(SCOPES), ...(process.env.YT_PEDIR_GERENCIAR === "true" ? Object.values(EXTRA_SCOPES) : [])];
+/** Escopos que deixam alterar o vídeo (videos.update). */
+export const canManage = (granted: string[]) => ["https://www.googleapis.com/auth/youtube", "https://www.googleapis.com/auth/youtube.force-ssl", "https://www.googleapis.com/auth/youtubepartner"].some((s) => granted.includes(s));
 export const SCOPE_LABEL: Record<ScopeKey, string> = { leitura: "ver o canal", numeros: "ver os relatórios do canal", envio: "enviar vídeos" };
 export const missingScopes = (granted: string[]): ScopeKey[] => (Object.keys(SCOPES) as ScopeKey[]).filter((k) => !granted.includes(SCOPES[k]));
 
