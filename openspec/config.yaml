@@ -1,0 +1,25 @@
+schema: spec-driven
+
+context: |
+  Língua: português do Brasil em toda a documentação (specs, propostas, tarefas).
+  Propósito: ContentHub é uma plataforma white label de conteúdo e marketing para vários clientes
+  (organizações): posts com aprovação e publicação agendada no Instagram, métricas e comentários do
+  Instagram, automações do direct, CRM de leads, rastreamento (script, vendas, API de Conversões),
+  tráfego pago e concorrentes, estúdio de vídeos com IA e vozes, hub de chaves de IA, planejamento e
+  envio de vídeos ao YouTube (inclusive publicação automática por projeto), radar de virais e central de ajuda.
+  Stack: Next.js 16 (App Router, versão com mudanças em relação ao que se conhece; proxy em src/proxy.ts),
+  React 19, TypeScript, MongoDB com Mongoose 9, Tailwind 4, sharp e ffmpeg, testes com Vitest e
+  mongodb-memory-server. Deploy em container (Dockerfile) no Coolify.
+  Papéis: administrador da plataforma (vê todos os clientes, "entrar como"), dono da organização (equipe,
+  marca, aprovações, ligar integrações e políticas) e membro. Automação de servidor por token próprio
+  (CRON_TOKEN para rotinas, CONTENTHUB_BOT_TOKEN para /api/automacao/*).
+  Cuidados: isolamento por organização em duas camadas (route() em src/lib/api.ts e plugin de
+  organização em src/lib/tenant.ts); integrações externas nascem desligadas (env geral + chave por
+  organização, às vezes + chave por item); nunca documentar valores de variáveis de ambiente, só nomes;
+  segredos guardados criptografados (CONTENTHUB_ENC_KEY); horários em Brasília.
+
+rules:
+  specs:
+    - Descrever o comportamento atual confirmado no código, não planos
+    - Citar só o nome de variáveis de ambiente, nunca valores
+    - Registrar a data e o commit quando acrescentar algo
