@@ -1,0 +1,28 @@
+schema: spec-driven
+
+# Contexto do projeto (lido pela IA ao criar artefatos)
+context: |
+  ContentHub (Vínculo Digital): painel white label de conteúdo e marketing para vários
+  clientes. Cada cliente é uma organização; projetos, posts, contas, chaves e dados
+  pertencem a uma organização e nunca aparecem para outra.
+  Módulos: calendário e publicação de posts com aprovação, Instagram (métricas,
+  comentários, publicação, automações do direct), Estúdio (carrossel, reel com cenas,
+  vozes, kit de marca), Hub de IA (chaves por área, limites e consumo), YouTube
+  (canais, vídeos, conexão Google, envio privado, publicação automática), Radar de
+  Virais, Tráfego (Meta Ads), Concorrentes, Ofertas, CRM (funis, leads, Lead Ads,
+  importação) e Rastreamento (script do site, vendas Hotmart/Kiwify, API de Conversões).
+  Stack: Next.js 16 (App Router, versão com mudanças em relação ao conhecido), React 19,
+  TypeScript, MongoDB com Mongoose, Tailwind 4, sharp/ffmpeg, testes com Vitest.
+  Deploy em VPS via Docker/Coolify.
+  Papéis: administrador da plataforma (vê todos os clientes, "entrar como"), dono da
+  organização (equipe, marca, aprova posts) e membro.
+  Cuidados: toda rota nasce de route() em src/lib/api.ts e os modelos recusam consulta
+  sem organização (src/lib/tenant.ts); integrações externas ficam atrás de chave geral
+  por variável de ambiente E chave por cliente (Admin > Clientes), desligadas por padrão;
+  segredos cifrados com AES-256-GCM; horários em Brasília. Documentação em português.
+  Nunca escrever valor de segredo ou dado pessoal real nas specs; citar só o nome da variável.
+
+rules:
+  specs:
+    - Escrever em português, descrevendo o comportamento atual do código
+    - Citar variáveis de ambiente só pelo nome, nunca o valor
